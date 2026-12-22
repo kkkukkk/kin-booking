@@ -5,8 +5,8 @@ import { EventWithCurrentStatus } from '@/types/dto/events';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { CalendarIcon } from '@/components/icon/CalendarIcon';
 import { TicketIcon } from '@/components/icon/TicketIcon';
-import dayjs from 'dayjs';
 import { Theme } from '@/types/ui/theme';
+import { formatKst } from '@/util/kstDateTime';
 
 interface TransferTicketInfoProps {
     tickets: Ticket[];
@@ -18,13 +18,12 @@ const TransferTicketInfo = ({ tickets, eventInfo, theme }: TransferTicketInfoPro
     if (!eventInfo || tickets.length === 0) return null;
 
     const formatEventDate = (dateString: string) => {
-        const date = dayjs(dateString);
         return {
-            full: date.format('YYYY년 M월 D일 dddd'),
-            time: date.format('HH:mm'),
-            short: date.format('M월 D일'),
-            detailed: date.format('YYYY년 M월 D일'),
-            weekday: date.format('ddd')
+            full: formatKst(dateString, 'YYYY년 M월 D일 dddd'),
+            time: formatKst(dateString, 'HH:mm'),
+            short: formatKst(dateString, 'M월 D일'),
+            detailed: formatKst(dateString, 'YYYY년 M월 D일'),
+            weekday: formatKst(dateString, 'ddd')
         };
     };
 

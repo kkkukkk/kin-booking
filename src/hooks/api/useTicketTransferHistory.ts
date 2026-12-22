@@ -8,6 +8,7 @@ import {
   getTransferHistoryWithDetails,
   getAllTransferHistoryWithDetails,
   getAllTransferHistoryGroups,
+  hasTransferRecordForTicketGroup,
 } from '@/api/ticketTransferHistory';
 import { CreateTransferHistoryRequest } from '@/types/model/ticketTransferHistory';
 
@@ -98,4 +99,21 @@ export const useCreateTransferHistory = () => {
       queryClient.invalidateQueries({ queryKey: ['transferHistory', 'all'] });
     },
   });
-}; 
+};
+
+// 관리자 티켓 묶음(event + reservation + owner)에 양도 기록(transferred_at 또는 양도 이력)이 있는지
+export const useHasTransferRecordForTicketGroup = (
+  eventId: string,
+  reservationId: string,
+  ownerId: string,
+  isTransferred: boolean,
+  status?: string
+) => {
+  return useQuery({
+    queryKey: ['transferHistory', 'ticketGroup', eventId, reservationId, ownerId, isTransferred, status ?? null],
+    queryFn: () => hasTransferRecordForTicketGroup(eventId, reservationId, ownerId, isTransferred, status),
+    enabled: !!eventId && !!reservationId && !!ownerId,
+    retry: 1,
+  });
+};
+

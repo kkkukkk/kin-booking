@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/Modal';
+import { WarningIcon } from '@/components/icon/AlertIcons';
 import { Theme } from '@/types/ui/theme';
 import Input from '@/components/base/Input';
 import Button from '@/components/base/Button';
 import { RefundAccount } from '@/types/model/refundAccount';
 import useToast from '@/hooks/useToast';
+import { SHARED_REFUND_ACCOUNT_NOTICE } from '@/util/refundAccountNotice';
 
 export interface RefundAccountModalProps {
 	isOpen: boolean;
@@ -15,6 +17,8 @@ export interface RefundAccountModalProps {
 	existingAccounts?: RefundAccount[];
 	isSubmitting?: boolean;
 	theme: Theme;
+	/** 같은 예매·같은 묶음에 이미 저장된 환불계좌가 있어, 입력한 계좌가 다른 취소 신청 건에도 적용된다는 안내를 보여줄지 */
+	showSharedAccountNotice?: boolean;
 }
 
 export const RefundAccountModal = ({
@@ -23,7 +27,8 @@ export const RefundAccountModal = ({
 	onSubmit,
 	existingAccounts = [],
 	isSubmitting = false,
-	theme
+	theme,
+	showSharedAccountNotice = false
 }: RefundAccountModalProps) => {
 	const [selectedAccountId, setSelectedAccountId] = useState<string>('');
 	const [bankName, setBankName] = useState('');
@@ -112,8 +117,15 @@ export const RefundAccountModal = ({
 		<Modal isOpen={isOpen} onClose={handleClose}>
 			<div className="max-w-md mx-auto">
 				<div className="mb-6">
-					<h2 className="text-xl font-semibold mb-2">환불계좌 정보</h2>
-					<p className="text-sm opacity-70">티켓 취소 시 환불받을 계좌 정보를 입력해주세요.</p>
+					<h2 className="text-xl font-semibold mb-2">환불계좌 정보 <span className="text-red-500 text-sm">(필수)</span></h2>
+					<p className="text-sm opacity-70">티켓 취소 신청 시 환불받을 계좌를 반드시 입력하거나 선택해주세요.</p>
+					{showSharedAccountNotice && (
+						<p className="text-xs mt-1 opacity-70">{SHARED_REFUND_ACCOUNT_NOTICE}</p>
+					)}
+					<div className="mt-3 rounded-lg border-2 border-red-500/50 bg-red-500/10 px-3 py-2" role="alert">
+						<p className="text-sm font-bold text-red-500 flex items-center gap-1.5"><WarningIcon className="w-4 h-4 shrink-0" />환불계좌를 정확히 입력해야 환불됩니다.</p>
+						<p className="text-xs mt-1 text-red-400">은행명·계좌번호·예금주가 일치하지 않으면 환불이 지연되거나 처리되지 않을 수 있습니다.</p>
+					</div>
 				</div>
 
 				{/* 계좌 입력 방식 선택 */}

@@ -9,6 +9,9 @@ import {
 } from "@/types/dto/events";
 import { Events } from "@/types/model/events";
 import { PaginationParams } from "@/util/pagination/type";
+import { supabase } from "@/lib/supabaseClient";
+import { toCamelCaseKeys } from "@/util/case/case";
+import { EventSeatInfo } from "@/util/seatAvailability";
 
 export const useEvents = (params?: PaginationParams & FetchEventDto) => {
 	return useQuery<FetchEventResponseDto>({
@@ -130,5 +133,28 @@ export const useCompleteEvent = () => {
 			// 입장 세션 관련 쿼리들도 무효화 (삭제로 인해)
 			queryClient.invalidateQueries({ queryKey: ['entry_sessions'] });
 		},
+	});
+};
+
+// 관리자 공연관리용 좌석 현황 조회 (event_with_reservation_view, 읽기 전용)
+const fetchEventSeatInfo = async (eventIds: string[]): Promise<EventSeatInfo[]> => {
+	if (eventIds.length === 0) return [];
+	const { data, error } = await supabase
+		.from('event_with_reservation_view')
+		.select('event_id, seat_capacity, reserved_quantity, remaining_quantity')
+		.in('event_id', eventIds);
+	if (error) throw error;
+	return toCamelCaseKeys<EventSeatInfo[]>(data ?? []);
+};
+
+export const useEventSeatInfo = (eventIds: string[]) => {
+	const ids = [...eventIds].sort();
+	return useQuery<EventSeatInfo[]>({
+		// 공연 수정/종료/삭제 시 무효화되는 ['events_with_current_status'] 접두어를 함께 쓴다
+		queryKey: ['events_with_current_status', 'seat_info', ids],
+		queryFn: () => fetchEventSeatInfo(ids),
+		enabled: ids.length > 0,
+		staleTime: 0,
+		retry: 1,
 	});
 };

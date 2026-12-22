@@ -1,6 +1,6 @@
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 import { ReservationWithEventDto } from '@/types/dto/reservation';
 import { TicketGroupDto } from '@/types/dto/ticket';
@@ -48,7 +48,7 @@ const TicketComparisonInfo = ({
                         <div className="flex flex-col col-span-2">
                             <span className={`${theme === 'neon' ? 'text-gray-400' : theme === 'dark' ? 'text-gray-400' : 'text-gray-500'} text-xs mb-1`}>예매일</span>
                             <span className={`font-medium`}>
-                                {reservationInfo?.reservedAt ? dayjs(reservationInfo.reservedAt).format('YYYY-MM-DD HH:mm') : '정보 없음'}
+                                {reservationInfo?.reservedAt ? formatKst(reservationInfo.reservedAt, 'YYYY-MM-DD HH:mm') : '정보 없음'}
                             </span>
                         </div>
                     </div>
@@ -73,7 +73,15 @@ const TicketComparisonInfo = ({
                         <div className="flex flex-col col-span-2">
                             <span className={`${theme === 'neon' ? 'text-gray-400' : theme === 'dark' ? 'text-gray-400' : 'text-gray-500'} text-xs mb-1`}>취소 신청일</span>
                             <span className={`font-medium`}>
-                                {dayjs(ticketGroup.updatedAt).format('YYYY-MM-DD HH:mm')}
+                                {(() => {
+                                    const times = (ticketGroup.cancelRequestedAts ?? []).filter((time): time is string => !!time);
+                                    if (times.length === 0 || !ticketGroup.cancelRequestedAt) return '신청 시각 없음';
+                                    const formatted = Array.from(new Set(times.map(time => formatKst(time, 'YYYY-MM-DD HH:mm')))).sort();
+                                    // 신청 시각이 여러 개면 하나로 뭉개지 않고 처음~마지막을 보여준다
+                                    return formatted.length > 1
+                                        ? `${formatted[0]} ~ ${formatted[formatted.length - 1]} (티켓별 상이)`
+                                        : formatted[0];
+                                })()}
                             </span>
                         </div>
                         

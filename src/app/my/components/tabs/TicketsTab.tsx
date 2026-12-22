@@ -1,6 +1,6 @@
 'use client'
 
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import ThemeDiv from '@/components/base/ThemeDiv';
@@ -10,13 +10,14 @@ import TicketStack from '@/app/my/components/tabs/ticket/TicketStack';
 import { TicketIcon } from '@/components/icon/TicketIcon';
 import TicketsGuide from '@/app/my/components/tabs/ticket/TicketsGuide';
 import clsx from 'clsx';
+import { getUserTicketStackKey } from '@/util/ticketGroup';
 
 const TicketsTab = () => {
-	const { session } = useSession();
+	const { appUserId } = useAppUserId();
 	const theme = useAppSelector((state: RootState) => state.theme.current);
 
 	// 개별 티켓 조회 (rare 티켓 정보 포함)
-	const { data: tickets, isLoading, error } = useTicketsWithEventByOwnerId(session?.user?.id || '');
+	const { data: tickets, isLoading, error } = useTicketsWithEventByOwnerId(appUserId ?? '');
 
 	// 데이터가 없으면 빈 배열
 	const safeTickets = Array.isArray(tickets) ? tickets : [];
@@ -62,13 +63,12 @@ const TicketsTab = () => {
 		);
 	}
 
-	// 그룹화: eventId + reservationId + transferred_at 유무로 그룹 키 생성
+	// 그룹화: eventId + reservationId + transferred_at 유무 + 티켓 상태로 그룹 키 생성 (관리자 묶음과 같은 기준)
 	const groupMap = new Map<string, TicketWithEventDto[]>();
 
 	safeTickets.forEach(ticket => {
-		// transferred_at이 있으면 양도받은 티켓, 없으면 일반 티켓
-		const transferStatus = ticket.transferredAt ? 'transferred' : 'normal';
-		const groupKey = `${ticket.eventId}-${ticket.reservationId}-${transferStatus}`;
+		// transferred_at이 있으면 양도받은 티켓, 없으면 일반 티켓. 상태가 다르면 다른 스택
+		const groupKey = getUserTicketStackKey(ticket);
 
 		if (!groupMap.has(groupKey)) {
 			groupMap.set(groupKey, []);

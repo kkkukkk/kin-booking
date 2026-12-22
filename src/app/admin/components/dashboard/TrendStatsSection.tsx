@@ -17,13 +17,15 @@ const TrendStatsSection = ({
   getLightTextColor,
   getLighterTextColor
 }: TrendStatsSectionProps) => {
+  const compareLabels = ['어제 대비', '지난주 대비', '지난달 대비'];
+
   return (
-    <div className="md:col-span-2 space-y-4">
+    <div className="space-y-4">
       <h2 className={`text-lg font-semibold`}>
-        시간별 증감 현황
+        기간별 현황
       </h2>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {dashboardStats.trends?.map((trend, index) => (
           <ThemeDiv key={index} className="p-4 rounded-lg" isChildren>
             <div className="text-center mb-4">
@@ -32,77 +34,72 @@ const TrendStatsSection = ({
               </div>
             </div>
             
-            {/* 수익 부분과 예매 부분을 2단으로 분리 */}
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              {/* 수익 부분 (왼쪽) */}
-              <div className="space-y-3">
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>수익</div>
-                  <div className="text-base font-bold text-blue-600">
-                    +{trend.payment.toLocaleString()}원
-                  </div>
+            {/* 수익과 예매를 하나의 격자에 행 단위로 배치 */}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {/* 1행: 수익 | 예매 */}
+              <div className="text-center">
+                <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>수익</div>
+                <div className="text-base font-bold text-blue-600 break-words">
+                  +{trend.payment.toLocaleString()}원
                 </div>
-                
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>환불</div>
-                  <div className="text-base font-bold text-red-600">
-                    -{trend.refund.toLocaleString()}원
-                  </div>
+              </div>
+              <div className="text-center">
+                <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>예매</div>
+                <div className="text-base font-bold text-green-600 break-words">
+                  +{trend.reservations}매
                 </div>
-                
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>총수익</div>
-                  <div className={`text-base font-bold ${trend.netRevenue >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {trend.netRevenue >= 0 ? '+' : ''}{trend.netRevenue.toLocaleString()}원
-                  </div>
+              </div>
+
+              {/* 2행: 환불 | 취소 */}
+              <div className="text-center">
+                <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>환불</div>
+                <div className="text-base font-bold text-red-600 break-words">
+                  -{trend.refund.toLocaleString()}원
                 </div>
-                
-                {/* 수익 증감률 */}
-                <div className="text-center pt-2 border-t border-gray-200">
+              </div>
+              <div className="text-center">
+                <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>취소</div>
+                <div className="text-base font-bold text-orange-600 break-words">
+                  -{trend.cancellations}매
+                </div>
+              </div>
+
+              {/* 3행: 총수익 | (빈 칸) */}
+              <div className="text-center">
+                <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>총수익</div>
+                <div className={`text-base font-bold break-words ${trend.netRevenue >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {trend.netRevenue >= 0 ? '+' : ''}{trend.netRevenue.toLocaleString()}원
+                </div>
+              </div>
+              <div aria-hidden="true"></div>
+
+              {/* 구분선 */}
+              <div className="col-span-2 border-t border-gray-200"></div>
+
+              {/* 4행: 비교 기준 증감률 | 순예매 */}
+              <div className="text-center pt-2">
+                {trend.changeRate === null ? (
+                  <div className={`text-sm font-medium ${getLightTextColor()}`} aria-label="비교할 수 없음">
+                    -
+                  </div>
+                ) : (
                   <div className={`text-sm font-medium ${
-                    trend.changeRate > 0 ? 'text-green-600' : 
+                    trend.changeRate > 0 ? 'text-green-600' :
                     trend.changeRate < 0 ? 'text-red-600' : getLightTextColor()
                   }`}>
                     {trend.changeRate > 0 ? '+' : ''}{trend.changeRate}%
                   </div>
-                  <div className={`text-xs ${getLighterTextColor()}`}>수익 증감률</div>
-                </div>
+                )}
+                <div className={`text-xs leading-tight ${getLighterTextColor()}`}>{compareLabels[index] ?? '이전 기간 대비'}</div>
               </div>
-              
-              {/* 예매 부분 (오른쪽) */}
-              <div className="space-y-3">
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>예매</div>
-                  <div className="text-base font-bold text-green-600">
-                    +{trend.reservations}건
-                  </div>
+              <div className="text-center pt-2">
+                <div className={`text-sm font-medium ${
+                  trend.netReservations > 0 ? 'text-green-600' :
+                  trend.netReservations < 0 ? 'text-red-600' : getLightTextColor()
+                }`}>
+                  {trend.netReservations > 0 ? '+' : ''}{trend.netReservations}매
                 </div>
-                
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>취소</div>
-                  <div className="text-base font-bold text-orange-600">
-                    -{trend.cancellations}건
-                  </div>
-                </div>
-                
-                {/* 빈 줄 추가하여 수익 부분과 높이 맞춤 */}
-                <div className="text-center">
-                  <div className={`text-sm font-medium mb-1 ${getLightTextColor()}`}>&nbsp;</div>
-                  <div className="text-base font-bold text-transparent">
-                    &nbsp;
-                  </div>
-                </div>
-                
-                {/* 순증가 건수 */}
-                <div className="text-center pt-2 border-t border-gray-200">
-                  <div className={`text-sm font-medium ${
-                    trend.netReservations > 0 ? 'text-green-600' : 
-                    trend.netReservations < 0 ? 'text-red-600' : getLightTextColor()
-                  }`}>
-                    {trend.netReservations > 0 ? '+' : ''}{trend.netReservations}
-                  </div>
-                  <div className={`text-xs ${getLighterTextColor()}`}>순증가 건수</div>
-                </div>
+                <div className={`text-xs leading-tight ${getLighterTextColor()}`}>순예매</div>
               </div>
             </div>
           </ThemeDiv>
@@ -123,65 +120,50 @@ export const TrendStatsSectionSkeleton = ({
   getMediumTextColor: () => string;
 }) => {
   return (
-    <div className="md:col-span-2 space-y-4">
+    <div className="space-y-4">
       <h2 className={`text-lg font-semibold ${getMediumTextColor()}`}>
-        시간별 증감 현황
+        기간별 현황
       </h2>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {[...Array(3)].map((_, index) => (
           <ThemeDiv key={index} className="p-4 rounded-lg" isChildren>
             <div className="text-center mb-4">
               <div className={`h-5 rounded w-24 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
             </div>
             
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              {/* 수익 부분 */}
-              <div className="space-y-3">
+<div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <div className="text-center">
                   <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
                 </div>
-                
                 <div className="text-center">
                   <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
                 </div>
-                
                 <div className="text-center">
                   <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
                 </div>
-                
-                <div className="text-center pt-2 border-t border-gray-200">
+                <div className="text-center">
+                  <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                </div>
+                <div className="text-center">
+                  <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                </div>
+                <div aria-hidden="true"></div>
+                <div className="col-span-2 border-t border-gray-200"></div>
+                <div className="text-center pt-2">
+                  <div className={`h-4 rounded w-16 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
+                  <div className={`h-3 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
+                </div>
+                <div className="text-center pt-2">
                   <div className={`h-4 rounded w-16 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
                   <div className={`h-3 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
                 </div>
               </div>
-              
-              {/* 예매 부분 */}
-              <div className="space-y-3">
-                <div className="text-center">
-                  <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
-                </div>
-                
-                <div className="text-center">
-                  <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
-                </div>
-                
-                <div className="text-center">
-                  <div className={`h-3 rounded w-12 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-4 rounded w-16 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
-                </div>
-                
-                <div className="text-center pt-2 border-t border-gray-200">
-                  <div className={`h-4 rounded w-16 mx-auto mb-1 animate-pulse ${getSkeletonBgColor()}`}></div>
-                  <div className={`h-3 rounded w-20 mx-auto animate-pulse ${getSkeletonBgColor()}`}></div>
-                </div>
-              </div>
-            </div>
           </ThemeDiv>
         ))}
       </div>

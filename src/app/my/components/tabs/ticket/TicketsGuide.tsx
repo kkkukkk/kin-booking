@@ -20,14 +20,14 @@ const TicketsGuide = () => {
 							"w-1.5 h-1.5 rounded-full flex-shrink-0",
 							theme === "normal" ? "bg-black/60" : "bg-white/60"
 						)}></div>
-						<span>티켓은 그룹 단위로 환불되며, 부분 환불은 불가능합니다.</span>
+						<span>취소·환불은 같은 예매라도 현재 보유자별로 묶어서 처리하며, 한 묶음 안의 티켓 일부만 골라 환불할 수는 없습니다.</span>
 					</li>
 					<li className="flex items-center gap-2">
 						<div className={clsx(
 							"w-1.5 h-1.5 rounded-full flex-shrink-0",
 							theme === "normal" ? "bg-black/60" : "bg-white/60"
 						)}></div>
-						<span>양도받은 티켓은 같은 공연이라도 별도 그룹으로 관리됩니다.</span>
+						<span>양도받은 티켓은 같은 공연·예매라도 목록에서 별도 그룹으로 표시됩니다.</span>
 					</li>
 					<li className="flex items-center gap-2">
 						<div className={clsx(

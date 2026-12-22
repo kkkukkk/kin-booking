@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "node --env-file=.env.staging ./node_modules/next/dist/bin/next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "dev:staging": "node --env-file=.env.staging ./node_modules/next/dist/bin/next dev --turbopack",
+    "dev:prod": "node --env-file=.env.prod ./node_modules/next/dist/bin/next dev --turbopack",
+    "build:staging": "node --env-file=.env.staging ./node_modules/next/dist/bin/next build",
+    "build:prod": "node --env-file=.env.prod ./node_modules/next/dist/bin/next build",
+    "start:staging": "node --env-file=.env.staging ./node_modules/next/dist/bin/next start",
+    "start:prod": "node --env-file=.env.prod ./node_modules/next/dist/bin/next start"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

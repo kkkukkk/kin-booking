@@ -23,6 +23,8 @@ export interface DataTableProps<T> {
   className?: string;
   headerClassName?: string;
   rowClassName?: string;
+  /** false면 행·모바일 카드의 hover 강조를 끈다 (기본 true) */
+  rowHover?: boolean;
   onRowClick?: (item: T, index: number) => void;
   mobileCardSections?: (item: T, index: number) => {
     firstRow: React.ReactNode;
@@ -47,6 +49,7 @@ function DataTable<T>({
   loadingMessage = '로딩 중...',
   className = '',
   rowClassName = '',
+  rowHover = true,
   headerClassName = '',
   onRowClick,
   mobileCardSections,
@@ -74,7 +77,7 @@ function DataTable<T>({
       return {
         container: 'bg-white border border-gray-200 shadow-sm',
         header: headerClassName || 'bg-gray-50',
-        row: rowClassName || 'hover:bg-gray-50',
+        row: rowClassName || (rowHover ? 'hover:bg-gray-50' : ''),
         headerText: 'text-gray-700',
         bodyText: 'text-gray-600',
         divider: 'divide-gray-200',
@@ -86,7 +89,7 @@ function DataTable<T>({
       return {
         container: 'bg-black/50 border border-green-500/20 shadow-[0_0_16px_0_rgba(34,197,94,0.25)]',
         header: headerClassName || 'bg-green-500/10',
-        row: rowClassName || 'hover:bg-green-500/5',
+        row: rowClassName || (rowHover ? 'hover:bg-green-500/5' : ''),
         headerText: 'text-green-400',
         bodyText: 'text-gray-300',
         divider: 'divide-green-500/10',
@@ -98,7 +101,7 @@ function DataTable<T>({
       return {
         container: 'bg-neutral-900 border border-neutral-700',
         header: headerClassName || 'bg-neutral-800',
-        row: rowClassName || 'hover:bg-neutral-800',
+        row: rowClassName || (rowHover ? 'hover:bg-neutral-800' : ''),
         headerText: 'text-white',
         bodyText: 'text-white',
         divider: 'divide-neutral-700',
@@ -245,7 +248,7 @@ function DataTable<T>({
             return (
               <div
                 key={index}
-                className={`${themeStyles.card} rounded p-3 shadow-sm hover:shadow-md transition-shadow duration-200 mb-3 ${onRowClick ? 'cursor-pointer' : ''}`}
+                className={`${themeStyles.card} rounded p-3 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 mb-3 ${onRowClick ? 'cursor-pointer' : ''}`}
                 onClick={() => handleRowClick(item, index)}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">{firstRow}</div>
@@ -257,7 +260,7 @@ function DataTable<T>({
           : data.map((item, index) => (
             <motion.div
               key={index}
-              className={`${themeStyles.card} rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow duration-200 ${onRowClick ? 'cursor-pointer' : ''}`}
+              className={`${themeStyles.card} rounded-xl p-5 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 ${onRowClick ? 'cursor-pointer' : ''}`}
               onClick={() => handleRowClick(item, index)}
               transition={{ duration: 0.15 }}
             >

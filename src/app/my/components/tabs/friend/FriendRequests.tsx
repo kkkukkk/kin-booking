@@ -18,7 +18,7 @@ import UserInfo from '@/components/user/UserInfo';
 import { useAlert } from '@/providers/AlertProvider';
 import clsx from 'clsx';
 import {FriendWithUser} from "@/types/dto/friends";
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 type RequestTab = 'received' | 'sent';
 
@@ -179,7 +179,7 @@ const FriendRequests = () => {
           theme={theme === "normal" ? "dark" : theme}
           light={activeTab !== 'received'}
           padding="py-0.5"
-          fontSize='text-xs sm:text-sm'
+          fontSize='text-xs md:text-sm'
           className="flex-1 font-semibold"
           on={activeTab === 'received'}
           neonVariant={NEON_VARIANTS.BLUE}
@@ -191,7 +191,7 @@ const FriendRequests = () => {
           theme={theme === "normal" ? "dark" : theme}
           light={activeTab !== 'sent'}
           padding="py-0.5"
-          fontSize='text-xs sm:text-sm'
+          fontSize='text-xs md:text-sm'
           className="flex-1 font-semibold"
           on={activeTab === 'sent'}
           neonVariant={NEON_VARIANTS.BLUE}
@@ -248,7 +248,7 @@ const FriendRequests = () => {
                 <UserInfo
                   name={request.counterpartName}
                   email={request.counterpartEmail}
-                  subtitle={`${dayjs(request.createdAt).format('YYYY.MM.DD.')} 요청`}
+                  subtitle={`${formatKst(request.createdAt, 'YYYY.MM.DD.')} 요청`}
                   theme={theme}
                   avatarSize="md"
                   maskEmail={true}

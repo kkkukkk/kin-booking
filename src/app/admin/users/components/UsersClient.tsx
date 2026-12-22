@@ -20,20 +20,22 @@ import { UserRoleStatus, UserRoleStatusKo } from '@/types/model/userRole';
 import PaginationButtons from '@/components/pagination/PaginationButtons';
 import Select from '@/components/base/Select';
 import { formatPhoneNumber } from '@/util/phoneNumber';
-import dayjs from 'dayjs';
 import UserRoleChangeModal from './UserRoleChangeModal';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { getUserHighestRole } from '@/util/userRole';
+import { getPermissionErrorMessage } from '@/util/permissionError';
+import { formatKst } from '@/util/kstDateTime';
 
 const UsersClient = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
   const { showToast } = useToast();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
-  // 현재 로그인한 사용자 정보 조회
-  const { data: currentUser } = useUsers({ id: session?.user?.id });
+  const { data: currentUser } = useUsers({ id: appUserId ?? undefined });
   const currentUserRole = getUserHighestRole(currentUser?.data?.[0] || null);
   const isMaster = currentUserRole === UserRoleStatus.Master;
+  // 역할 변경 창은 MASTER만 열 수 있다 (Jin 결정). DB는 MANAGER의 USER↔MEMBER 변경을 허용하지만 UI는 더 엄격하게 막는다
+  const canChangeRoles = isMaster;
 
   // 검색/필터 상태
   const [searchParams, setSearchParams] = useState({
@@ -166,14 +168,7 @@ const UsersClient = () => {
 
   // 사용자 클릭 핸들러
   const handleUserClick = (user: UserWithRoles) => {
-    if (!isMaster) {
-      showToast({
-        message: '권한이 없습니다.',
-        iconType: 'error',
-        autoCloseTime: 3000
-      });
-      return;
-    }
+    if (!canChangeRoles) return;
 
     setSelectedUser(user);
     setIsModalOpen(true);
@@ -225,7 +220,7 @@ const UsersClient = () => {
       // 데이터 새로고침
       refetch();
     } catch (error) {
-      showToast({ message: '역할 변경에 실패했습니다.', iconType: 'error' });
+      showToast({ message: getPermissionErrorMessage(error) ?? '역할 변경에 실패했습니다.', iconType: 'error' });
     }
   };
 
@@ -317,7 +312,7 @@ const UsersClient = () => {
       header: '가입일',
       render: (user: UserWithRoles) => (
         <div className="text-sm">
-          {dayjs(user.registerDate).format('YYYY-MM-DD')}
+          {formatKst(user.registerDate, 'YYYY-MM-DD')}
         </div>
       ),
       width: '12%',
@@ -376,7 +371,7 @@ const UsersClient = () => {
         <div className="w-full flex flex-col gap-1">
           <div className="flex text-sm items-center justify-between">
             <div>가입일</div>
-            <span className="text-sm truncate">{dayjs(user.registerDate).format('YYYY-MM-DD')}</span>
+            <span className="text-sm truncate">{formatKst(user.registerDate, 'YYYY-MM-DD')}</span>
           </div>
           <div className="truncate text-sm flex items-center justify-between">
             <div>핸드폰 번호</div>
@@ -442,7 +437,7 @@ const UsersClient = () => {
       </div>
 
       {/* 테이블 상단 정보 영역 */}
-      <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+      <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
         {/* 총 개수 */}
         <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
                               <span className="text-sm text-gray-400">
@@ -495,7 +490,8 @@ const UsersClient = () => {
               mobileCardSections={mobileCardSections}
               sortConfig={sortConfig}
               onSortChange={handleSortChange}
-              onRowClick={isMaster ? handleUserClick : undefined}
+              onRowClick={canChangeRoles ? handleUserClick : undefined}
+              rowHover={canChangeRoles}
             />
           )}
         </div>
@@ -524,6 +520,7 @@ const UsersClient = () => {
           onRoleChange={handleRoleChange}
           onResendEmail={handleResendEmail}
           onClose={handleCloseModal}
+          viewerRole={currentUserRole}
         />
       )}
     </ThemeDiv>

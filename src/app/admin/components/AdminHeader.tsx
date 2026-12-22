@@ -1,7 +1,8 @@
 'use client';
 
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useUserById } from '@/hooks/api/useUsers';
+import { useSession } from '@/hooks/useSession';
 import { useRouter } from 'next/navigation';
 import { UsersIcon } from '@/components/icon/FriendIcons';
 import ThemeDiv from '@/components/base/ThemeDiv';
@@ -21,9 +22,10 @@ import { HomeIcon } from '@/components/icon/HomeIcon';
 
 const AdminHeader = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
+  const { appUserId } = useAppUserId();
   const { session } = useSession();
   const router = useRouter();
-  const { data: user } = useUserById(session?.user?.id || '');
+  const { data: user } = useUserById(appUserId ?? '');
   const { mutate: logout } = useLogout();
   const { showAlert } = useAlert();
   const { showToast } = useToast();

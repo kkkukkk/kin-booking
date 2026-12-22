@@ -1,8 +1,8 @@
 'use client'
 
-import dayjs from "dayjs";
 import { LocationIcon } from "@/components/icon/LocationIcon";
 import clsx from "clsx";
+import { formatKst } from '@/util/kstDateTime';
 
 interface EventBasicInfoProps {
 	eventDate: string;
@@ -17,7 +17,7 @@ const EventBasicInfo = ({ eventDate, location, ticketPrice, theme }: EventBasicI
 			<div>
 				<p className="text-sm md:text-base opacity-70">공연 날짜</p>
 				<p className="text-xs md:text-sm font-medium">
-					{dayjs(eventDate).format("YYYY년 MM월 DD일 HH:mm")}
+					{formatKst(eventDate, 'YYYY년 MM월 DD일 HH:mm')}
 				</p>
 			</div>
 

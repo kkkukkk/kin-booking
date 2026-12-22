@@ -27,16 +27,16 @@ export interface UserStats {
   activityUserRate: number; // 활동 사용자 비율 (%)
 }
 
-// 시간별 증감 데이터
+// 기간별 현황 데이터
 export interface TrendData {
-  period: string;           // 기간 (예: "어제 대비", "저번주 대비", "지난달 대비")
+  period: string;           // 기간 (예: "오늘", "이번 주", "이번 달")
   payment: number;          // 해당 기간 입금
   refund: number;           // 해당 기간 환불
   netRevenue: number;       // 해당 기간 총수익 (입금 - 환불)
-  reservations: number;     // 해당 기간 예매 수
-  cancellations: number;    // 해당 기간 취소 수
-  changeRate: number;       // 이전 기간 대비 수익 증감률 (%)
-  netReservations: number;  // 예매 - 취소 (순증가 건수)
+  reservations: number;     // 해당 기간 예매 티켓 수 (created_at 기준)
+  cancellations: number;    // 해당 기간 취소 티켓 수 (status = 'cancelled', cancelled_at 기준)
+  changeRate: number | null; // 이전 기간 대비 수익 증감률 (%). 이전 기간 순수익이 0 이하이면 null
+  netReservations: number;  // 예매 티켓 수 - 취소 티켓 수 (순예매)
 }
 
 // 전체 통계 요약
@@ -51,5 +51,5 @@ export interface DashboardStats {
   usedTickets: number;
   cancelledTickets: number;
   cancelRequestedTickets: number;
-  trends: TrendData[];      // 시간별 증감 데이터 추가
+  trends: TrendData[];      // 기간별 현황 데이터 추가
 }

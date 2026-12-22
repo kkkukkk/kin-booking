@@ -5,6 +5,7 @@ import {
   TeamMemberViewDto
 } from '@/types/dto/teamMember';
 import { toCamelCaseKeys, toSnakeCaseKeys } from '@/util/case/case';
+import { SnakeCase } from '@/util/case/type';
 import { TeamMember, TeamRoleDisplayOrder } from '@/types/model/teamMember';
 
 // 팀 멤버 목록 조회 (모든 멤버 - 관리자용)
@@ -46,7 +47,7 @@ export const fetchTeamMemberById = async (id: string): Promise<TeamMember> => {
 export const createTeamMember = async (teamMember: CreateTeamMemberDto): Promise<TeamMemberViewDto> => {
   const { data, error } = await supabase
     .from('team_members')
-    .insert(toSnakeCaseKeys(teamMember))
+    .insert(toSnakeCaseKeys<SnakeCase<CreateTeamMemberDto>>(teamMember))
     .select()
     .single();
 
@@ -58,7 +59,7 @@ export const createTeamMember = async (teamMember: CreateTeamMemberDto): Promise
 export const updateTeamMember = async (id: string, teamMember: UpdateTeamMemberDto): Promise<TeamMember> => {
   const { data, error } = await supabase
     .from('team_members')
-    .update(toSnakeCaseKeys(teamMember))
+    .update(toSnakeCaseKeys<SnakeCase<UpdateTeamMemberDto>>(teamMember))
     .eq('id', id)
     .select()
     .single();

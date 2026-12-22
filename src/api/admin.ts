@@ -1,36 +1,76 @@
 import { supabase } from '@/lib/supabaseClient';
 import { EventStats, UserStats, DashboardStats, TrendData } from '@/types/dto/admin';
-import dayjs from 'dayjs';
+import { formatKst, getKstPeriodRange, getKstTrendComparisonRanges, toEpochMs, KstPeriod } from '@/util/kstDateTime';
 
 // 기간별 데이터 분류 함수
 const classifyByPeriod = <T extends Record<string, unknown>>(data: T[], dateField: string) => {
-  const now = dayjs();
-  const periods = {
-    today: { start: now.startOf('day'), end: now.endOf('day') },
-    yesterday: { start: now.subtract(1, 'day').startOf('day'), end: now.subtract(1, 'day').endOf('day') },
-    currentWeek: { start: now.startOf('week'), end: now.endOf('week') },
-    lastWeek: { start: now.startOf('week').subtract(1, 'week'), end: now.startOf('week').subtract(1, 'day').endOf('day') },
-    currentMonth: { start: now.startOf('month'), end: now.endOf('month') },
-    lastMonth: { start: now.subtract(1, 'month').startOf('month'), end: now.subtract(1, 'month').endOf('month') }
+  // KST 달력 기준 기간 (실행 환경 TZ와 무관)
+  const nowMs = Date.now();
+  const periods: Record<KstPeriod, { start: number; end: number }> = {
+    today: getKstPeriodRange('today', nowMs),
+    yesterday: getKstPeriodRange('yesterday', nowMs),
+    currentWeek: getKstPeriodRange('currentWeek', nowMs),
+    lastWeek: getKstPeriodRange('lastWeek', nowMs),
+    currentMonth: getKstPeriodRange('currentMonth', nowMs),
+    lastMonth: getKstPeriodRange('lastMonth', nowMs)
   };
 
   return Object.entries(periods).reduce((acc, [key, { start, end }]) => {
     acc[key] = data.filter(item => {
-      const itemDate = dayjs(item[dateField] as string);
-      return itemDate.isAfter(start) && itemDate.isBefore(end);
+      const itemMs = toEpochMs(item[dateField] as string);
+      return itemMs > start && itemMs < end;
     });
     return acc;
   }, {} as Record<string, T[]>);
 };
 
+/** 기간별 현황의 예매·취소 집계용 티켓 (티켓 수 기준) */
+export interface TrendTicketRow {
+  status: string;
+  created_at: string;
+  cancelled_at: string | null;
+}
+
+/**
+ * 기간별 현황용 티켓 조회 (읽기 전용).
+ * 지난달 1일(KST) 이후 생성됐거나 취소된 티켓을 가져온다.
+ * ticket.cancelled_at 컬럼이 아직 없으면(42703) cancelled_at 없이 다시 조회하고,
+ * 취소 집계는 cancelled_at이 NULL인 경우와 같이 0으로 둔다. 다른 오류는 그대로 던진다.
+ */
+const fetchTrendTickets = async (sinceIso: string): Promise<TrendTicketRow[]> => {
+  const withCancelledAt = await supabase
+    .from('ticket')
+    .select('status, created_at, cancelled_at')
+    .or(`created_at.gte.${sinceIso},cancelled_at.gte.${sinceIso}`);
+
+  if (!withCancelledAt.error) {
+    return (withCancelledAt.data ?? []) as TrendTicketRow[];
+  }
+
+  const missingColumn = withCancelledAt.error.code === '42703'
+    && (withCancelledAt.error.message ?? '').includes('cancelled_at');
+  if (!missingColumn) throw withCancelledAt.error;
+
+  const fallback = await supabase
+    .from('ticket')
+    .select('status, created_at')
+    .gte('created_at', sinceIso);
+  if (fallback.error) throw fallback.error;
+  return (fallback.data ?? []).map(row => ({
+    status: row.status as string,
+    created_at: row.created_at as string,
+    cancelled_at: null,
+  }));
+};
+
 // 통합 대시보드 데이터 조회 (최적화된 버전)
 export const getAllDashboardData = async () => {
   try {
-    const now = dayjs();
-    const lastMonthStart = now.subtract(1, 'month').startOf('month');
+    // 지난달 1일 00:00 KST
+    const lastMonthStart = new Date(getKstPeriodRange('lastMonth').start);
 
     // API 호출로 모든 데이터 조회
-    const [usersResult, ticketsResult, transactionsResult, reservationsResult, eventsResult, allTransactionsResult] = await Promise.all([
+    const [usersResult, ticketsResult, transactionsResult, reservationsResult, eventsResult, allTransactionsResult, trendTickets] = await Promise.all([
       // 1. 사용자 데이터
       supabase.from('users').select('id, status'),
 
@@ -54,7 +94,10 @@ export const getAllDashboardData = async () => {
 
       // 6. 전체 기간 결제 거래 데이터 (총 수익 계산용)
       supabase.from('payment_transactions')
-        .select('payment_type, amount')
+        .select('payment_type, amount'),
+
+      // 7. 기간별 현황용 티켓 (예매: created_at, 취소: cancelled_at)
+      fetchTrendTickets(lastMonthStart.toISOString())
     ]);
 
     // 에러 체크
@@ -71,7 +114,8 @@ export const getAllDashboardData = async () => {
       transactions: transactionsResult.data || [],
       reservations: reservationsResult.data || [],
       events: eventsResult.data || [],
-      allTransactions: allTransactionsResult.data || []
+      allTransactions: allTransactionsResult.data || [],
+      trendTickets
     };
   } catch (error) {
     console.error('통합 대시보드 데이터 조회 실패:', error);
@@ -208,11 +252,21 @@ export const processEventStats = (
 
 export const processTrendStats = (
   transactions: Array<{ payment_type: string; amount: number; operated_at: string }>,
-  reservations: Array<{ status: string; quantity: number; reserved_at: string }>
+  tickets: TrendTicketRow[],
+  nowMs: number = Date.now()
 ): TrendData[] => {
-  // 기간별 분류
-  const paymentByPeriod = classifyByPeriod(transactions, 'operated_at');
-  const reservationsByPeriod = classifyByPeriod(reservations, 'reserved_at');
+  const comparison = getKstTrendComparisonRanges(nowMs);
+
+  // 범위 안의 항목 (기존 분류와 같이 시작·끝 경계는 제외)
+  const inRange = <T,>(data: T[], field: (item: T) => string | null, start: number, end: number): T[] =>
+    data.filter(item => {
+      const value = field(item);
+      if (!value) return false;
+      const ms = toEpochMs(value);
+      return ms > start && ms < end;
+    });
+
+  const periodRange = (period: KstPeriod) => getKstPeriodRange(period, nowMs);
 
   // 수익 계산 함수
   const calculatePaymentStats = (transactions: Array<{ payment_type: string; amount: number }>) => {
@@ -228,83 +282,72 @@ export const processTrendStats = (
     return { payment, refund, netRevenue: payment - refund };
   };
 
-  // 예매/취소 통계 함수
-  const calculateReservationStats = (reservations: Array<{ status: string }>) => {
-    const total = reservations.length;
-    const cancelled = reservations.filter(r => r.status === 'cancelled' || r.status === 'voided').length;
-    return { total, cancelled };
+  // 예매/취소 티켓 수: 예매는 created_at, 취소는 status = 'cancelled'이고 cancelled_at 기준 (NULL이면 제외)
+  const countBookedTickets = (start: number, end: number) =>
+    inRange(tickets, t => t.created_at, start, end).length;
+  const countCancelledTickets = (start: number, end: number) =>
+    inRange(tickets.filter(t => t.status === 'cancelled'), t => t.cancelled_at, start, end).length;
+
+  const ticketStats = (start: number, end: number) => {
+    const total = countBookedTickets(start, end);
+    const cancelled = countCancelledTickets(start, end);
+    return { total, cancelled, net: total - cancelled };
   };
 
-  // 각 기간별 통계 계산
-  const todayStats = calculatePaymentStats(paymentByPeriod.today || []);
-  const todayResStats = calculateReservationStats(reservationsByPeriod.today || []);
+  const paymentStats = (start: number, end: number) =>
+    calculatePaymentStats(inRange(transactions, t => t.operated_at, start, end));
 
-  const yesterdayStats = calculatePaymentStats(paymentByPeriod.yesterday || []);
-  const yesterdayResStats = calculateReservationStats(reservationsByPeriod.yesterday || []);
+  const today = periodRange('today');
+  const currentWeek = periodRange('currentWeek');
+  const currentMonth = periodRange('currentMonth');
 
-  const currentWeekStats = calculatePaymentStats(paymentByPeriod.currentWeek || []);
-  const currentWeekResStats = calculateReservationStats(reservationsByPeriod.currentWeek || []);
+  const todayStats = paymentStats(today.start, today.end);
+  const yesterdayStats = paymentStats(comparison.yesterdaySameTime.start, comparison.yesterdaySameTime.end);
+  const currentWeekStats = paymentStats(currentWeek.start, currentWeek.end);
+  const lastWeekStats = paymentStats(comparison.lastWeekSameTime.start, comparison.lastWeekSameTime.end);
+  const currentMonthStats = paymentStats(currentMonth.start, currentMonth.end);
+  const lastMonthStats = paymentStats(comparison.lastMonthSameTime.start, comparison.lastMonthSameTime.end);
 
-  const lastWeekStats = calculatePaymentStats(paymentByPeriod.lastWeek || []);
-  const lastWeekResStats = calculateReservationStats(reservationsByPeriod.lastWeek || []);
+  const todayTickets = ticketStats(today.start, today.end);
+  const currentWeekTickets = ticketStats(currentWeek.start, currentWeek.end);
+  const currentMonthTickets = ticketStats(currentMonth.start, currentMonth.end);
 
-  const currentMonthStats = calculatePaymentStats(paymentByPeriod.currentMonth || []);
-  const currentMonthResStats = calculateReservationStats(reservationsByPeriod.currentMonth || []);
-
-  const lastMonthStats = calculatePaymentStats(paymentByPeriod.lastMonth || []);
-  const lastMonthResStats = calculateReservationStats(reservationsByPeriod.lastMonth || []);
-
-  // 증감률 계산 함수
-  const calculateChangeRate = (current: number, previous: number) => {
-    // 두 값 모두 0인 경우
-    if (current === 0 && previous === 0) {
-      return 0;
-    }
-    
-    // 이전 기간이 0인 경우
-    if (previous === 0) {
-      return current > 0 ? 100 : -100;
-    }
-    
-    // 현재 기간이 0이고 이전 기간이 0이 아닌 경우 (100% 감소)
-    if (current === 0 && previous !== 0) {
-      return -100;
-    }
-    
-    // 일반적인 경우
+  // 증감률: 이전 기간 순수익이 0 이하이면 비교할 수 없어 null
+  const calculateChangeRate = (current: number, previous: number): number | null => {
+    if (previous <= 0) return null;
     return Math.round(((current - previous) / previous) * 100);
   };
 
   return [
     {
-      period: '어제 대비',
+      period: '오늘',
       payment: todayStats.payment,
       refund: todayStats.refund,
       netRevenue: todayStats.netRevenue,
-      reservations: todayResStats.total,
-      cancellations: todayResStats.cancelled,
+      reservations: todayTickets.total,
+      cancellations: todayTickets.cancelled,
       changeRate: calculateChangeRate(todayStats.netRevenue, yesterdayStats.netRevenue),
-      netReservations: todayResStats.total - todayResStats.cancelled
+      netReservations: todayTickets.net
     },
     {
-      period: '저번주 대비',
+      period: '이번 주',
       payment: currentWeekStats.payment,
       refund: currentWeekStats.refund,
       netRevenue: currentWeekStats.netRevenue,
-      reservations: currentWeekResStats.total,
-      cancellations: currentWeekResStats.cancelled,
+      reservations: currentWeekTickets.total,
+      cancellations: currentWeekTickets.cancelled,
       changeRate: calculateChangeRate(currentWeekStats.netRevenue, lastWeekStats.netRevenue),
-      netReservations: currentWeekResStats.total - currentWeekResStats.cancelled
+      netReservations: currentWeekTickets.net
     },
     {
-      period: '지난달 대비',
+      period: '이번 달',
       payment: currentMonthStats.payment,
       refund: currentMonthStats.refund,
       netRevenue: currentMonthStats.netRevenue,
-      reservations: currentMonthResStats.total,
-      cancellations: currentMonthResStats.cancelled,
+      reservations: currentMonthTickets.total,
+      cancellations: currentMonthTickets.cancelled,
       changeRate: calculateChangeRate(currentMonthStats.netRevenue, lastMonthStats.netRevenue),
-      netReservations: currentMonthResStats.total - currentMonthResStats.cancelled
+      netReservations: currentMonthTickets.net
     }
   ];
 };
@@ -319,8 +362,9 @@ export const processActivityUserStats = (
   const inactiveUsers = totalUsers - activeUsers;
 
   // 최근 30일 내 활동이 있는 사용자 수
-  const thirtyDaysAgo = dayjs().subtract(30, 'day').format('YYYY-MM-DD');
-  const recentReservations = reservations.filter(r => r.reserved_at >= thirtyDaysAgo);
+  // KST 날짜 기준: 오늘(KST)로부터 30일 전 날짜 이상인 예매
+  const thirtyDaysAgo = formatKst(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(), 'YYYY-MM-DD');
+  const recentReservations = reservations.filter(r => !!r.reserved_at && formatKst(r.reserved_at, 'YYYY-MM-DD') >= thirtyDaysAgo);
   const uniqueActivityUsers = new Set(recentReservations.map(r => r.user_id).filter(id => id !== null)).size;
 
   const activeUserRate = totalUsers > 0 ? (activeUsers / totalUsers) * 100 : 0;
@@ -348,7 +392,7 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
     // 총 수익은 전체 기간 데이터로 계산
     const revenueStats = processRevenueStats(rawData.allTransactions);
     const eventStats = processEventStats(rawData.events, rawData.transactions, rawData.reservations);
-    const trends = processTrendStats(rawData.transactions, rawData.reservations);
+    const trends = processTrendStats(rawData.transactions, rawData.trendTickets);
 
     // 전체 예매 수와 취소 수 계산
     const totalReservations = eventStats.reduce((sum, event) => sum + event.reservedQuantity, 0);
@@ -396,5 +440,5 @@ export const getRevenueStats = async () => {
 
 export const getTrendStats = async (): Promise<TrendData[]> => {
   const rawData = await getAllDashboardData();
-  return processTrendStats(rawData.transactions, rawData.reservations);
+  return processTrendStats(rawData.transactions, rawData.trendTickets);
 };

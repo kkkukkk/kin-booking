@@ -89,7 +89,7 @@ const AboutClient = () => {
                 <p className="text-sm text-gray-400 mt-3">팀원 정보를 불러오는 중...</p>
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4gap-4 md:gap-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
                 {teamMembers?.map((member: TeamMemberViewDto, index: number) => (
                   <TeamMemberCard 
                     key={member.id}

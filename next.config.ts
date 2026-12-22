@@ -1,16 +1,34 @@
 import type { NextConfig } from "next";
 
+/** Prefer STORAGE_URL; fall back to SUPABASE_URL origin. Never hardcode a project host. */
+function supabaseStorageRemotePattern(): {
+	protocol: 'https';
+	hostname: string;
+	port: string;
+	pathname: string;
+} | null {
+	const raw = (process.env.NEXT_PUBLIC_SUPABASE_STORAGE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+	if (!raw) return null;
+	try {
+		const url = new URL(raw);
+		if (url.protocol !== 'https:' || !url.hostname) return null;
+		return {
+			protocol: 'https',
+			hostname: url.hostname,
+			port: '',
+			pathname: '/storage/v1/object/public/**',
+		};
+	} catch {
+		return null;
+	}
+}
+
+const storageRemotePattern = supabaseStorageRemotePattern();
+
 const nextConfig: NextConfig = {
 	images: {
 		unoptimized: true,
-		remotePatterns: [
-			{
-				protocol: 'https',
-				hostname: 'smoemdfpvkatezrsrttu.supabase.co',
-				port: '',
-				pathname: '/storage/v1/object/public/**',
-			},
-		],
+		remotePatterns: storageRemotePattern ? [storageRemotePattern] : [],
 	},
 	// CSS 최적화 설정
 	experimental: {

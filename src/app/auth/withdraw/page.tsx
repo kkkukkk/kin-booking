@@ -9,7 +9,7 @@ import AnimatedText from '@/components/base/AnimatedText';
 import { useSoftDeleteUser } from '@/hooks/api/useUsers';
 import { useLogout } from '@/hooks/api/useAuth';
 import useToast from '@/hooks/useToast';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 
 const consentItems = [
   { key: 'withdraw', required: true },
@@ -22,7 +22,7 @@ const WithdrawPage = () => {
   const { mutate: softDeleteUser, isPending: isDeleting } = useSoftDeleteUser();
   const { mutate: logout } = useLogout();
   const { showToast } = useToast();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   const handleBack = () => {
     router.back();
@@ -33,8 +33,8 @@ const WithdrawPage = () => {
       showToast({ message: '모든 안내사항에 동의해 주세요.', iconType: 'warning', autoCloseTime: 3000 });
       return;
     }
-    if (!session?.user?.id) return;
-    softDeleteUser(session.user.id, {
+    if (!appUserId) return;
+    softDeleteUser(appUserId, {
       onSuccess: () => {
         showToast({ message: '탈퇴 신청이 완료되었습니다.', iconType: 'success', autoCloseTime: 3000 });
         setTimeout(() => {

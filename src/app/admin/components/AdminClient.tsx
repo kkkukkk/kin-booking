@@ -84,7 +84,7 @@ const AdminClient = () => {
 
   if (isLoading) {
     return (
-      <ThemeDiv className="space-y-6 p-6">
+      <ThemeDiv className="space-y-8 p-4 md:p-6 md:space-y-12">
         <OverallSummarySectionSkeleton 
           getSkeletonBgColor={getSkeletonBgColor}
           getSkeletonTextColor={getSkeletonTextColor}
@@ -92,7 +92,7 @@ const AdminClient = () => {
         />
         
         {/* 3열 균등 배치 */}
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6">
           {/* 사용자 현황 스켈레톤 */}
           <UserStatsSectionSkeleton
             getSkeletonBgColor={getSkeletonBgColor}
@@ -136,7 +136,7 @@ const AdminClient = () => {
 
   if (error) {
     return (
-      <ThemeDiv className="h-full p-6">
+      <ThemeDiv className="h-full p-4 md:p-6">
         <div className="flex items-center justify-center min-h-[calc(100vh-200px)]">
           <div className="text-center">
             <h2 className="text-xl font-bold mb-2 text-red-700">데이터 로딩 실패</h2>
@@ -156,7 +156,7 @@ const AdminClient = () => {
   if (!dashboardStats) return null;
 
   return (
-    <ThemeDiv className="space-y-6 p-6">
+    <ThemeDiv className="space-y-8 p-4 md:p-6 md:space-y-12">
       {/* 전체 요약 통계 */}
       <OverallSummarySection 
         dashboardStats={dashboardStats}
@@ -164,7 +164,7 @@ const AdminClient = () => {
         getLightTextColor={getLightTextColor}
       />
 
-      <div className="grid md:grid-cols-3 gap-6">
+      <div className="grid lg:grid-cols-3 gap-6">
         {/* 사용자 현황 */}
         <UserStatsSection 
           dashboardStats={dashboardStats}

@@ -22,11 +22,13 @@ const MainEventSection = ({ title, events, theme, variant = "large" }: EventSect
         </div>
 
         {variant === "large" ? (
-          // 진행 중인 공연: 히어로
-          <div className="flex justify-center">
-            <div className="w-full max-w-md">
-              <MainEventCard event={events[0]} theme={theme} variant="hero" />
-            </div>
+          // 진행 중인 공연: 중간 크기 카드 격자
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+            {events.map((event) => (
+              <div key={event.eventId} className="w-full flex justify-center">
+                <MainEventCard event={event} theme={theme} variant="large" />
+              </div>
+            ))}
           </div>
         ) : (
           // 대기 중인 공연

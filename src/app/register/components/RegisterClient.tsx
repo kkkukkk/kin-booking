@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import { AnimatePresence, motion } from "framer-motion";
@@ -21,11 +21,29 @@ import ProgressBar from "@/components/base/ProgressBar";
 import clsx from "clsx";
 import useToast from "@/hooks/useToast";
 
+type AuthSource = 'email' | 'kakao' | 'google';
+
 const RegisterClient = () => {
-	const steps: RegisterStep[] = ['consent', 'name', 'email', 'password', 'phoneNumber'];
+	// 아직 UI에 소셜 선택 버튼이 없으니 기본은 이메일입니다.
+	// 이후 카카오/구글 시작 버튼을 붙이면 이 값만 바꿔서 step 구성을 전환할 수 있게 준비합니다.
+	const [authSource, setAuthSource] = useState<AuthSource>('email');
+
+	const steps = useMemo<RegisterStep[]>(() => {
+		switch (authSource) {
+			// 기존 동작 그대로
+			case 'email':
+				return ['consent', 'name', 'email', 'password', 'phoneNumber'];
+			// 소셜은 이메일/비밀번호 대신 OAuth 결과로 들어오는 것을 전제로,
+			// 최소 수집 항목만 유지하도록 step 구성을 둡니다.
+			// (필요시 name/phoneNumber 필수 규칙만 조정하면 됩니다.)
+			case 'kakao':
+			case 'google':
+				return ['consent', 'name', 'phoneNumber'];
+		}
+	}, [authSource]);
 	const theme = useAppSelector((state: RootState) => state.theme.current);
 	const router = useRouter();
-	const { mutateAsync: registerAsync, mutate: register, isPending } = useRegister();
+	const { mutateAsync: registerAsync, isPending } = useRegister();
 	const { showToast, hideToast } = useToast();
 	const { showAlert } = useAlert();
 	const { showSpinner, hideSpinner } = useSpinner();
@@ -107,9 +125,35 @@ const RegisterClient = () => {
 		});
 	};
 
+	type ToastKey = keyof typeof toastConfigs;
+
+	// 소스 변경 시, 현재 step이 유효하지 않으면 첫 step으로 되돌립니다.
+	useEffect(() => {
+		if (!steps.includes(step)) {
+			setStep(steps[0]);
+		}
+	}, [steps, step]);
+
 	const handleRegister = async () => {
-		if (!isValidName || !isValidEmail || !isValidPassword || !isValidPhone) {
-			showToastAlert('registerInvalid');
+		// 소셜/이메일 가입 조건을 분리할 준비(현재 UI는 email만 사용).
+		if (authSource === 'email') {
+			if (!isValidName || !isValidEmail || !isValidPassword || !isValidPhone) {
+				showToastAlert('registerInvalid');
+				return;
+			}
+		} else {
+			// 소셜 가입은 현재 단계에서 구현하지 않았으므로, 최소 유효성만 체크하고
+			// 이후 OAuth 연동 로직을 붙일 지점으로 둡니다.
+			if (!isValidName || !isValidPhone) {
+				showToastAlert('registerInvalid');
+				return;
+			}
+
+			showToast({
+				message: '소셜 가입 연동은 다음 단계에서 추가될 예정이에요.',
+				iconType: 'warning',
+				autoCloseTime: 3000,
+			});
 			return;
 		}
 
@@ -146,45 +190,53 @@ const RegisterClient = () => {
 		}
 	};
 
-	const canProceed = () => {
+	/**
+	 * 현재 step에서 "진행 가능 여부"와 "막혔을 때 표시할 토스트 키"를 한 번에 계산합니다.
+	 * (기존의 canProceed/getToastKey 중복 switch 제거)
+	 */
+	const getStepStatus = (): { canProceed: boolean; toastKey: ToastKey | null } => {
 		switch (step) {
-			case 'consent':
-				return personalChecked && termsChecked;
-			case 'name':
-				return isValidName;
+			case 'consent': {
+				const canProceed = personalChecked && termsChecked;
+				return { canProceed, toastKey: 'consent' };
+			}
+			case 'name': {
+				const canProceed = isValidName;
+				return { canProceed, toastKey: 'name' };
+			}
 			case 'email':
-				return isValidEmail && isDuplicateEmail === false;
-			case 'password':
-				return isValidPassword;
-			case 'phoneNumber':
-				return isValidPhone && isDuplicatePhone === false;
-			default:
-				return false;
-		}
-	}
+				if (!isValidEmail) {
+					return { canProceed: false, toastKey: 'emailInvalid' };
+				}
+				if (isDuplicateEmail === null || isDuplicateEmail === true) {
+					return { canProceed: false, toastKey: 'emailDuplicate' };
+				}
+				return { canProceed: true, toastKey: null };
 
-	const getToastKey = () => {
-		switch (step) {
-			case 'consent': return 'consent';
-			case 'name': return 'name';
-			case 'email':
-				if (!isValidEmail) return 'emailInvalid';
-				if (isDuplicateEmail === null || isDuplicateEmail === true) return 'emailDuplicate';
-				break;
-			case 'password': return passwordValidationReason === 'invalidFormat' ? 'passwordInvalidFormat' : 'passwordNotMatch';
+			case 'password': {
+				const canProceed = isValidPassword;
+				if (canProceed) return { canProceed: true, toastKey: null };
+				return {
+					canProceed: false,
+					toastKey:
+						passwordValidationReason === 'invalidFormat'
+							? 'passwordInvalidFormat'
+							: 'passwordNotMatch'
+				};
+			}
+
 			case 'phoneNumber':
-				if (!isValidPhone) return 'phone';
-				if (isDuplicatePhone === null || isDuplicatePhone === true) return 'phoneDuplicate';
-				break;
+				if (!isValidPhone) return { canProceed: false, toastKey: 'phone' };
+				if (isDuplicatePhone === null || isDuplicatePhone === true) return { canProceed: false, toastKey: 'phoneDuplicate' };
+				return { canProceed: true, toastKey: null };
 		}
 	}
 
 	const onNext = async () => {
 		hideToast();
-		if (!canProceed()) {
-			const key = getToastKey();
-			if (!key) return;
-			showToastAlert(key);
+		const { canProceed, toastKey } = getStepStatus();
+		if (!canProceed) {
+			if (toastKey) showToastAlert(toastKey);
 			return;
 		}
 
@@ -200,17 +252,22 @@ const RegisterClient = () => {
 
 		} else {
 			const currentIndex = steps.indexOf(step);
-			setStep(steps[currentIndex + 1]);
+			const nextStep = steps[currentIndex + 1];
+			if (nextStep) setStep(nextStep);
 		}
 	};
 
 	const onBack = () => {
 		hideToast();
-		if (step === 'consent') router.push('/login');
-		else if (step === 'name') setStep('consent');
-		else if (step === 'phoneNumber') setStep('password');
-		else if (step === 'password') setStep('email');
-		else if (step === 'email') setStep('name');
+		const currentIndex = steps.indexOf(step);
+
+		// 첫 단계(consent)에서는 로그인으로 이동
+		if (currentIndex <= 0) {
+			router.push('/login');
+			return;
+		}
+
+		setStep(steps[currentIndex - 1]);
 	};
 
 	const renderStep = () => {
@@ -225,6 +282,7 @@ const RegisterClient = () => {
 						onChangeTerms={setTermsChecked}
 						marketingChecked={marketingChecked}
 						onChangeMarketing={setMarketingConsent}
+						theme={theme}
 					/>
 				);
 			case 'name':
@@ -337,15 +395,15 @@ const RegisterClient = () => {
 				initial="initial"
 				animate="animate"
 				className={clsx(
-					"flex justify-end",
+					"flex justify-stretch md:justify-end",
 					["phoneNumber", "email"].includes(step) ? "mt-4 md:mt-6" : "mt-8 md:mt-10"
 				)}
 			>
 				<Button
 					theme={"dark"}
 					fontSize={"text-md md:text-lg"}
-					padding={"py-1.5"}
-					width={"w-[50%]"}
+					padding={"py-2.5 md:py-1.5"}
+					width={"w-full md:w-1/2"}
 					onClick={onNext}
 					reverse={theme === "normal"}
 					light={theme !== "normal"}

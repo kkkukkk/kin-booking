@@ -15,6 +15,8 @@ import Spinner from '@/components/spinner/Spinner';
 
 import DataTable from '@/components/base/DataTable';
 import PaymentAccountModal from './PaymentAccountModal';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 interface PaymentAccountFormData {
   bankName: string;
@@ -30,6 +32,8 @@ const PaymentAccountsClient = () => {
   const { showToast } = useToast();
   const { showAlert } = useAlert();
   const { showSpinner, hideSpinner } = useSpinner();
+  // 입금 계좌 생성·수정·삭제(쓰기)는 MASTER/MANAGER 전용 (RLS도 MM만 허용)
+  const { isMasterOrManager } = useAdminAuth();
   
   // 정렬 상태
   const [sortConfig, setSortConfig] = useState<{
@@ -112,7 +116,7 @@ const PaymentAccountsClient = () => {
         </div>
       </>
     ),
-    actionButton: (
+    actionButton: isMasterOrManager ? (
       <div className="flex gap-2">
         <Button
           onClick={() => handleEdit(account)}
@@ -135,7 +139,7 @@ const PaymentAccountsClient = () => {
           삭제
         </Button>
       </div>
-    ),
+    ) : null,
   });
 
   const handleCreate = () => {
@@ -177,7 +181,7 @@ const PaymentAccountsClient = () => {
         showToast({ message: '계좌가 삭제되었습니다.', iconType: 'success', autoCloseTime: 3000 });
         refetch();
       } catch (error) {
-        showToast({ message: `삭제 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, iconType: 'error' });
+        showToast({ message: getPermissionErrorMessage(error) ?? `삭제 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, iconType: 'error' });
       } finally {
         hideSpinner();
       }
@@ -221,7 +225,7 @@ const PaymentAccountsClient = () => {
       }
       refetch();
     } catch (error) {
-      showToast({ message: `${isEdit ? '수정' : '생성'} 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, iconType: 'error' });
+      showToast({ message: getPermissionErrorMessage(error) ?? `${isEdit ? '수정' : '생성'} 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, iconType: 'error' });
     } finally {
       hideSpinner();
     }
@@ -289,7 +293,7 @@ const PaymentAccountsClient = () => {
       sortable: true,
       width: '8%',
     },
-    { 
+    ...(isMasterOrManager ? [{ 
       key: 'actions', 
       header: '관리',
       render: (account: PaymentAccount) => (
@@ -317,7 +321,7 @@ const PaymentAccountsClient = () => {
         </div>
       ),
       width: '20%',
-    },
+    }] : []),
   ];
 
   
@@ -347,19 +351,21 @@ const PaymentAccountsClient = () => {
           <div className={`${theme === 'neon' ? 'text-green-400' : ''}`}>
             <h1 className="text-lg md:text-xl font-bold">계좌 관리</h1>
           </div>
-          <Button 
-            onClick={handleCreate} 
-            theme={theme}
-            className="flex items-center gap-2"
-          >
-            새 계좌 추가
-          </Button>
+          {isMasterOrManager && (
+            <Button 
+              onClick={handleCreate} 
+              theme={theme}
+              className="flex items-center gap-2"
+            >
+              새 계좌 추가
+            </Button>
+          )}
         </div>
       </div>
 
       {/* 테이블 상단 정보 영역 */}
-      <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
-        <div className="flex-1 flex justify-start mb-2 sm:mb-0">
+      <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
+        <div className="flex-1 flex justify-start mb-2 md:mb-0">
           <span className="text-sm text-gray-400">
             총 {sortedAccounts.length}건
           </span>

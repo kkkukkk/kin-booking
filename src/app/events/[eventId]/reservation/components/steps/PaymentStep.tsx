@@ -13,8 +13,8 @@ import useToast from "@/hooks/useToast";
 import { useEventById } from "@/hooks/api/useEvents";
 import { EventStatus } from "@/types/model/events";
 import clsx from "clsx";
-import dayjs from "dayjs";
 import { useState } from "react";
+import { formatKst } from '@/util/kstDateTime';
 
 interface PaymentStepProps {
 	event: EventWithCurrentStatus;
@@ -227,7 +227,7 @@ const PaymentStep = ({
 						<div className="flex justify-between">
 							<span className="opacity-70">날짜</span>
 							<span className="font-medium">
-								{dayjs(event.eventDate).format('YYYY년 MM월 DD일 (ddd) HH:mm')}
+								{formatKst(event.eventDate, 'YYYY년 MM월 DD일 (ddd) HH:mm')}
 							</span>
 						</div>
 						<div className="flex justify-between">

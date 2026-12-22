@@ -10,7 +10,7 @@ import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import useToast from '@/hooks/useToast';
 import { useSpinner } from '@/hooks/useSpinner';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ExcelExportModalProps {
   isOpen: boolean;
@@ -40,7 +40,7 @@ const ExcelExportModal = ({ isOpen, onClose }: ExcelExportModalProps) => {
     { value: '', label: '전체 공연' },
     ...(events?.data?.map(event => ({
       value: event.id,
-      label: `${event.eventName} (${dayjs(event.eventDate).format('YYYY-MM-DD')})`
+      label: `${event.eventName} (${formatKst(event.eventDate, 'YYYY-MM-DD')})`
     })) || [])
   ];
 

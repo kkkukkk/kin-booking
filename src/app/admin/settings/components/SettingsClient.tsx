@@ -7,6 +7,7 @@ import { fetchImagesByType, updateImage, createImage } from '@/api/appImages';
 import { AppImage } from '@/types/model/appImages';
 import { CreateAppImageDto } from '@/types/dto/appImages';
 import Button from '@/components/base/Button';
+import { ImageIcon } from '@/components/icon/ImageIcon';
 import Input from '@/components/base/Input';
 import Textarea from '@/components/base/Textarea';
 import useToast from '@/hooks/useToast';
@@ -17,6 +18,8 @@ import Spinner from '@/components/spinner/Spinner';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
+import { getPermissionErrorMessage } from '@/util/permissionError';
+import { formatKst } from '@/util/kstDateTime';
 
 export default function SettingsClient() {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -78,7 +81,7 @@ export default function SettingsClient() {
       await loadBackgroundImage();
     } catch (error) {
       console.error('배경 이미지 저장 실패:', error);
-      showToast({ message: '배경 이미지 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
+      showToast({ message: getPermissionErrorMessage(error) ?? '배경 이미지 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
     }
   };
 
@@ -214,7 +217,7 @@ export default function SettingsClient() {
                         마지막 업데이트
                       </label>
                       <div className="text-gray-400 text-sm">
-                        {new Date(backgroundImage.updatedAt).toLocaleString('ko-KR')}
+                        {formatKst(backgroundImage.updatedAt, 'YYYY. M. D. A h:mm:ss')}
                       </div>
                     </div>
                   </div>
@@ -268,7 +271,7 @@ export default function SettingsClient() {
                             </div>
                           ) : (
                             <div className="space-y-3">
-                              <div className="text-2xl">🖼️</div>
+                              <ImageIcon className="w-8 h-8 mx-auto" />
                               <div className="text-base">클릭하여 배경 이미지 선택</div>
                               <div className="text-sm text-gray-500">또는 이미지 파일을 여기에 드래그</div>
                               <div className="text-xs text-gray-600">권장: 1920x1080 이상, 5MB 이하</div>

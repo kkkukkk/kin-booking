@@ -5,6 +5,7 @@ import { useTicketGroups, useApproveCancelRequest } from '@/hooks/api/useTickets
 import DataTable from '@/components/base/DataTable';
 
 import { TicketGroupDto } from '@/types/dto/ticket';
+import { compareTicketGroups } from '@/util/ticketGroup';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import Button from '@/components/base/Button';
@@ -17,7 +18,8 @@ import Select from '@/components/base/Select';
 import RefundInfoModal from './RefundInfoModal';
 import ExcelExportModal from './ExcelExportModal';
 import useToast from '@/hooks/useToast';
-import dayjs from 'dayjs';
+import { getPermissionErrorMessage } from '@/util/permissionError';
+import { formatKst } from '@/util/kstDateTime';
 
 const TicketsClient = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -64,7 +66,7 @@ const TicketsClient = () => {
   // 엑셀 내보내기 모달 상태
   const [excelModalOpen, setExcelModalOpen] = useState(false);
   
-  // 필터링 및 정렬 (취소신청 우선 정렬)
+  // 필터링 및 정렬 (취소신청 우선 → 생성일 최신순 → 키 순, 항상 같은 순서)
   const filteredGroups = ticketGroups?.filter((group: TicketGroupDto) => {
     // 상태 필터링
     if (searchParams.status && group.status !== searchParams.status) {
@@ -73,30 +75,19 @@ const TicketsClient = () => {
 
     // 날짜 범위 필터링
     if (searchParams.dateFrom || searchParams.dateTo) {
-      const groupDate = dayjs(group.createdAt);
-      
-      if (searchParams.dateFrom && groupDate.isBefore(dayjs(searchParams.dateFrom))) {
+      const groupDateKst = formatKst(group.createdAt, 'YYYY-MM-DD');
+
+      if (searchParams.dateFrom && groupDateKst < searchParams.dateFrom) {
         return false;
       }
-      
-      if (searchParams.dateTo && groupDate.isAfter(dayjs(searchParams.dateTo).endOf('day'))) {
+
+      if (searchParams.dateTo && groupDateKst > searchParams.dateTo) {
         return false;
       }
     }
     
     return true;
-  }).sort((a: TicketGroupDto, b: TicketGroupDto) => {
-    // 취소신청 상태 우선 정렬
-    if (a.status === 'cancel_requested' && b.status !== 'cancel_requested') {
-      return -1; // a가 먼저
-    }
-    if (a.status !== 'cancel_requested' && b.status === 'cancel_requested') {
-      return 1; // b가 먼저
-    }
-    
-    // 같은 상태 그룹 내에서는 생성일 기준 정렬 (최신순)
-    return dayjs(b.createdAt).diff(dayjs(a.createdAt));
-  }) || [];
+  }).sort(compareTicketGroups) || [];
 
   // 페이지네이션 적용
   const totalCount = filteredGroups.length;
@@ -152,6 +143,7 @@ const TicketsClient = () => {
       eventId: refundModalState.ticketGroup.eventId,
       reservationId: refundModalState.ticketGroup.reservationId,
       ownerId: refundModalState.ticketGroup.ownerId,
+      isTransferred: refundModalState.ticketGroup.isTransferred,
     }, {
       onSuccess: () => {
         showToast({ message: '티켓이 취소되었습니다.', iconType: 'success', autoCloseTime: 3000 });
@@ -159,7 +151,7 @@ const TicketsClient = () => {
         handleRefundModalClose();
       },
       onError: (error) => {
-        showToast({ message: `티켓 취소에 실패했습니다: ${error.message}`, iconType: 'error' });
+        showToast({ message: getPermissionErrorMessage(error) ?? `티켓 취소에 실패했습니다: ${error.message}`, iconType: 'error' });
       },
     });
   };
@@ -176,7 +168,7 @@ const TicketsClient = () => {
     secondRow: (
       <>
         <span className="truncate">{group.eventName}</span>
-        <span>{dayjs(group.createdAt).format('YYYY-MM-DD HH:mm')}</span>
+        <span>{formatKst(group.createdAt, 'YYYY-MM-DD HH:mm')}</span>
       </>
     ),
     actionButton: (
@@ -251,7 +243,7 @@ const TicketsClient = () => {
       header: '생성일',
       render: (item: TicketGroupDto) => (
         <div>
-          {dayjs(item.createdAt).format('YYYY-MM-DD HH:mm')}
+          {formatKst(item.createdAt, 'YYYY-MM-DD HH:mm')}
         </div>
       ),
     },
@@ -324,7 +316,7 @@ const TicketsClient = () => {
         />
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+      <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
         {/* 총 개수 */}
         <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
           <span className="text-sm text-gray-400">

@@ -34,7 +34,7 @@ const TicketStatsSection = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <motion.h2 
         className={`text-lg font-semibold`}
         initial={{ opacity: 0, x: -20 }}
@@ -44,7 +44,7 @@ const TicketStatsSection = ({
         티켓 현황
       </motion.h2>
 
-      <div className="space-y-4">
+      <div className="flex-1 flex flex-col gap-4 lg:justify-between">
         {/* 총 티켓 수 (상단) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -143,12 +143,12 @@ export const TicketStatsSectionSkeleton = ({
   getMediumTextColor: () => string;
 }) => {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <h2 className={`text-lg font-semibold ${getMediumTextColor()}`}>
         티켓 현황
       </h2>
 
-      <div className="space-y-4">
+      <div className="flex-1 flex flex-col gap-4 lg:justify-between">
         {/* 총 티켓 수 */}
         <ThemeDiv className="p-4 rounded-lg text-center" isChildren>
           <div className={`h-8 rounded w-20 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>

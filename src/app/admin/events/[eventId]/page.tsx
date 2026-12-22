@@ -13,15 +13,17 @@ import ThemeDiv from '@/components/base/ThemeDiv';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { ArrowLeftIcon } from '@/components/icon/ArrowIcons';
 import { generateRandomGradient, generateNeonGradient } from '@/util/gradientGenerator';
-import dayjs from 'dayjs';
+import { formatKst, kstInputToUtcIso, utcIsoToKstInput } from '@/util/kstDateTime';
 import { EventStatus, EventStatusKo } from '@/types/model/events';
-import { useEventFromEventsTable } from '@/hooks/api/useEvents';
+import { useEventFromEventsTable, useEventSeatInfo } from '@/hooks/api/useEvents';
+import { getRemainingSeats, hasReopenedSeats, canOpenSpareSeats } from '@/util/seatAvailability';
 import { useEventMediaByType, useUploadEventPoster } from '@/hooks/api/useEventMedia';
 import { useUpdateEvent, useDeleteEvent, useCompleteEvent } from '@/hooks/api/useEvents';
 import useToast from '@/hooks/useToast';
 import { useAlert } from '@/providers/AlertProvider';
 import EventPoster from '@/app/events/[eventId]/components/EventPoster';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 import Spinner from '@/components/spinner/Spinner';
 
 const EditEventPage = () => {
@@ -30,7 +32,7 @@ const EditEventPage = () => {
     const eventId = params.eventId as string;
     const theme = useAppSelector((state: RootState) => state.theme.current);
 
-    const [isEditing, setIsEditing] = useState(false);
+    const [isEditRequested, setIsEditing] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [selectedPosterFile, setSelectedPosterFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -47,6 +49,11 @@ const EditEventPage = () => {
 
     // 훅을 사용하여 공연 정보 조회
     const { data: event, isLoading, error } = useEventFromEventsTable(eventId);
+    // 좌석 현황 (event_with_reservation_view)
+    const seatEventIds = React.useMemo(() => (eventId ? [eventId] : []), [eventId]);
+    const { data: seatInfoList } = useEventSeatInfo(seatEventIds);
+    const seatInfo = seatInfoList?.[0];
+    const remainingSeats = seatInfo ? getRemainingSeats(seatInfo) : null;
 
     // 포스터 이미지 조회
     const { data: posterImages } = useEventMediaByType(eventId, 'image');
@@ -68,6 +75,8 @@ const EditEventPage = () => {
 
     // 관리자 권한 체크
     const { canManageEvents } = useAdminAuth();
+    // 수정 모드는 같은 페이지 안의 상태(별도 URL 없음). MASTER/MANAGER만 진입·사용 가능
+    const isEditing = isEditRequested && canManageEvents;
 
     // 공연 완료 처리
     const handleCompleteEvent = async (e: React.MouseEvent) => {
@@ -92,7 +101,7 @@ const EditEventPage = () => {
                 onError: (error) => {
                     console.error('공연 완료 실패:', error);
                     showToast({
-                        message: '공연 완료에 실패했습니다.',
+                        message: getPermissionErrorMessage(error) ?? '공연 완료에 실패했습니다.',
                         iconType: 'error',
                         autoCloseTime: 3000,
                     });
@@ -106,7 +115,7 @@ const EditEventPage = () => {
             setFormData({
                 eventName: event.eventName,
                 description: event.description || '',
-                eventDateTime: dayjs(event.eventDate).format('YYYY-MM-DDTHH:mm'),
+                eventDateTime: utcIsoToKstInput(event.eventDate),
                 location: event.location,
                 status: event.status,
                 ticketPrice: event.ticketPrice,
@@ -160,6 +169,7 @@ const EditEventPage = () => {
     };
 
     const handleSave = async () => {
+        if (!canManageEvents) return;
         setIsSubmitting(true);
         try {
             // 1. 공연 정보 업데이트
@@ -168,7 +178,7 @@ const EditEventPage = () => {
                 event: {
                     eventName: formData.eventName,
                     description: formData.description,
-                    eventDate: dayjs(formData.eventDateTime).toISOString(),
+                    eventDate: kstInputToUtcIso(formData.eventDateTime),
                     location: formData.location,
                     status: formData.status,
                     ticketPrice: formData.ticketPrice,
@@ -192,7 +202,7 @@ const EditEventPage = () => {
         } catch (error) {
             console.error('저장 실패:', error);
             showToast({
-                message: '공연 정보 저장에 실패했습니다.',
+                message: getPermissionErrorMessage(error) ?? '공연 정보 저장에 실패했습니다.',
                 iconType: 'error',
                 autoCloseTime: 3000,
             });
@@ -207,7 +217,7 @@ const EditEventPage = () => {
             setFormData({
                 eventName: event.eventName,
                 description: event.description || '',
-                eventDateTime: event.eventDate,
+                eventDateTime: utcIsoToKstInput(event.eventDate),
                 location: event.location,
                 status: event.status,
                 ticketPrice: event.ticketPrice,
@@ -216,6 +226,35 @@ const EditEventPage = () => {
             });
         }
         setIsEditing(false);
+    };
+
+    // 여유분 오픈: 매진 공연을 다시 오픈(ongoing)으로 변경 (상태만 수정)
+    const handleOpenSpareSeats = async () => {
+        if (!canManageEvents) return;
+        const confirmed = await showAlert({
+            title: '여유분 오픈 확인',
+            message: `"${event?.eventName}" 공연을 다시 오픈하시겠습니까?\n\n• 공연 상태가 '오픈'으로 변경됩니다`,
+            type: 'confirm'
+        });
+        if (!confirmed) return;
+        try {
+            await updateEventMutation.mutateAsync({
+                id: eventId,
+                event: { status: EventStatus.Ongoing },
+            });
+            showToast({
+                message: `"${event?.eventName}" 공연이 다시 오픈되었습니다.`,
+                iconType: 'success',
+                autoCloseTime: 3000,
+            });
+        } catch (error) {
+            console.error('여유분 오픈 실패:', error);
+            showToast({
+                message: getPermissionErrorMessage(error) ?? '여유분 오픈에 실패했습니다.',
+                iconType: 'error',
+                autoCloseTime: 3000,
+            });
+        }
     };
 
     const handleBack = () => {
@@ -241,7 +280,7 @@ const EditEventPage = () => {
             } catch (error) {
                 console.error('공연 삭제 실패:', error);
                 showToast({
-                    message: '공연 삭제에 실패했습니다.',
+                    message: getPermissionErrorMessage(error) ?? '공연 삭제에 실패했습니다.',
                     iconType: 'error',
                     autoCloseTime: 3000,
                 });
@@ -305,23 +344,42 @@ const EditEventPage = () => {
 
     return (
         <ThemeDiv className="min-h-full">
-            <div className="px-6 py-4 space-y-6">
+            <div className="px-4 py-4 space-y-6 md:px-6">
+                <div className="max-w-6xl mx-auto space-y-6">
                 {/* 헤더 */}
-                <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-4">
+                <div className="flex items-center">
+                    <div className="flex items-center gap-4 min-w-0">
                         <Button
                             theme={theme}
                             onClick={handleBack}
                             padding="px-2 py-1"
+                            aria-label="공연 목록으로"
                         >
                             <ArrowLeftIcon className="w-5 h-5" />
                         </Button>
-                        <div>
-                            <h1 className="text-lg font-bold">공연 상세</h1>
+                        <div className="min-w-0">
+                            <p className="text-xs opacity-70">{isEditing ? '공연 수정' : '공연 상세'}</p>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <h1 className="text-2xl md:text-3xl font-bold break-words">{event?.eventName || ''}</h1>
+                                {!isEditing && (
+                                    <StatusBadge
+                                        status={event?.status || EventStatus.Pending}
+                                        theme={theme}
+                                        statusType="event"
+                                        variant="badge"
+                                        size="md"
+                                    />
+                                )}
+                                {!isEditing && hasReopenedSeats(event?.status, remainingSeats) && (
+                                    <span className="text-sm font-semibold whitespace-nowrap">여유 {remainingSeats}석</span>
+                                )}
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <div className="flex gap-2">
+                {/* 액션 버튼 (헤더 아래 줄) */}
+                <div className="flex flex-wrap justify-end gap-2">
                         {!isEditing ? (
                             <>
                                 {canManageEvents && (
@@ -340,6 +398,21 @@ const EditEventPage = () => {
                                                 종료
                                             </button>
                                         )}
+                                        {!isEditing && canOpenSpareSeats(event?.status, remainingSeats, canManageEvents) && (
+                                            <button
+                                                type="button"
+                                                onClick={handleOpenSpareSeats}
+                                                disabled={updateEventMutation.isPending}
+                                                className={`text-sm px-3 py-1 rounded font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'normal'
+                                                    ? 'bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white'
+                                                    : theme === 'dark'
+                                                        ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white'
+                                                        : 'bg-gradient-to-r from-blue-400 to-blue-500 hover:from-blue-500 hover:to-blue-600 text-white'
+                                                    }`}
+                                            >
+                                                여유분 오픈
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={handleDelete}
@@ -354,7 +427,7 @@ const EditEventPage = () => {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => setIsEditing(true)}
+                                            onClick={() => canManageEvents && setIsEditing(true)}
                                             className={`text-sm px-3 py-1 rounded font-semibold transition-colors ${theme === 'normal'
                                                 ? 'bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white'
                                                 : theme === 'dark'
@@ -397,47 +470,46 @@ const EditEventPage = () => {
                             </>
                         )}
                     </div>
-                </div>
 
 
 
-                {/* 현재 상태 표시 */}
-                <div className="max-w-6xl mx-auto">
-                    <ThemeDiv className="flex items-center gap-4 p-4 rounded-lg h-[60px]">
-                        <span className="text-sm font-medium whitespace-nowrap">현재 상태:</span>
-                        <div className="min-w-0 flex-1">
-                            {isEditing && canManageEvents ? (
-                                <Select
-                                    theme={theme}
-                                    value={formData.status}
-                                    onChange={(value) => handleInputChange('status', value)}
-                                    options={[
-                                        { value: EventStatus.Pending, label: EventStatusKo[EventStatus.Pending] },
-                                        { value: EventStatus.Ongoing, label: EventStatusKo[EventStatus.Ongoing] },
-                                        { value: EventStatus.SoldOut, label: EventStatusKo[EventStatus.SoldOut] },
-                                    ]}
-                                />
-                            ) : (
-                                <StatusBadge
-                                    status={event?.status || EventStatus.Pending}
-                                    theme={theme}
-                                    statusType="event"
-                                    variant="badge"
-                                    size="sm"
-                                />
-                            )}
-                        </div>
-                    </ThemeDiv>
-                </div>
+                {/* 현재 상태 (편집 모드에서만 상태 선택) */}
+                {isEditing && (
+                        <ThemeDiv className="flex flex-wrap items-center gap-4 p-4 rounded-lg">
+                            <span className="text-sm font-medium whitespace-nowrap">현재 상태:</span>
+                            <div className="min-w-0 flex-1">
+                                {isEditing && canManageEvents ? (
+                                    <Select
+                                        theme={theme}
+                                        value={formData.status}
+                                        onChange={(value) => handleInputChange('status', value)}
+                                        options={[
+                                            { value: EventStatus.Pending, label: EventStatusKo[EventStatus.Pending] },
+                                            { value: EventStatus.Ongoing, label: EventStatusKo[EventStatus.Ongoing] },
+                                            { value: EventStatus.SoldOut, label: EventStatusKo[EventStatus.SoldOut] },
+                                        ]}
+                                    />
+                                ) : (
+                                    <StatusBadge
+                                        status={event?.status || EventStatus.Pending}
+                                        theme={theme}
+                                        statusType="event"
+                                        variant="badge"
+                                        size="sm"
+                                    />
+                                )}
+                            </div>
+                        </ThemeDiv>
+                )}
 
                 {/* 메인 컨텐츠 영역 */}
-                <div className="max-w-6xl mx-auto">
+                <div>
                     {/* 포스터(1/3), 정보(1/3), 설명(1/3) */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* 포스터 이미지 */}
                         <div className="md:col-span-1">
-                            <ThemeDiv className="rounded-lg p-4 md:h-[550px]">
-                                <h2 className="text-lg font-semibold mb-3">포스터 이미지</h2>
+                            <ThemeDiv className="rounded-lg p-4 md:min-h-[550px]">
+                                <h2 className={`text-lg font-semibold pb-3 mb-4 border-b ${theme === 'normal' ? 'border-[rgba(0,0,0,0.1)]' : 'border-[rgba(255,255,255,0.2)]'}`}>포스터 이미지</h2>
 
                                 {isEditing ? (
                                     /* 수정 모드: 업로드 전용 UI */
@@ -517,7 +589,7 @@ const EditEventPage = () => {
                                             />
                                         </div>
                                     ) : (
-                                        <div className="flex items-center justify-center h-[450px]">
+                                        <div className="flex items-center justify-center min-h-[240px] md:min-h-[360px]">
                                             <div className="text-center">
                                                 <p className="text-lg font-medium text-gray-600 mb-2">포스터 이미지 없음</p>
                                                 <p className="text-sm text-gray-500">아직 등록된 포스터가 없습니다</p>
@@ -530,12 +602,12 @@ const EditEventPage = () => {
 
                         {/* 기본 정보 섹션 */}
                         <div className="md:col-span-1">
-                            <ThemeDiv className="rounded-lg p-4 md:h-[550px]">
-                                <h2 className="text-lg font-semibold mb-3">기본 정보</h2>
-                                <div className="space-y-4">
+                            <ThemeDiv className="rounded-lg p-4 md:min-h-[550px]">
+                                <h2 className={`text-lg font-semibold pb-3 mb-4 border-b ${theme === 'normal' ? 'border-[rgba(0,0,0,0.1)]' : 'border-[rgba(255,255,255,0.2)]'}`}>기본 정보</h2>
+                                <div className={isEditing ? 'space-y-4' : `divide-y ${theme === 'normal' ? 'divide-[rgba(0,0,0,0.1)]' : 'divide-[rgba(255,255,255,0.2)]'}`}>
                                     {/* 공연명 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             공연명 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -547,13 +619,13 @@ const EditEventPage = () => {
                                                 required
                                             />
                                         ) : (
-                                            <ThemeDiv className="px-2 py-1 rounded" isChildren={true}>{event?.eventName || ''}</ThemeDiv>
+                                            <p className="text-base font-medium break-words">{event?.eventName || ''}</p>
                                         )}
                                     </div>
 
                                     {/* 공연일시 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             공연일시 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -565,15 +637,15 @@ const EditEventPage = () => {
                                                 required
                                             />
                                         ) : (
-                                            <ThemeDiv className="px-2 py-1 rounded" isChildren={true}>
-                                                {event?.eventDate ? dayjs(event.eventDate).format('YYYY-MM-DD HH:mm') : ''}
-                                            </ThemeDiv>
+                                            <p className="text-base font-medium break-words">
+                                                {event?.eventDate ? formatKst(event.eventDate) : ''}
+                                            </p>
                                         )}
                                     </div>
 
                                     {/* 장소 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             장소 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -585,15 +657,15 @@ const EditEventPage = () => {
                                                 required
                                             />
                                         ) : (
-                                            <ThemeDiv className="px-2 py-1 rounded" isChildren={true}>
+                                            <p className="text-base font-medium break-words">
                                                 {event?.location || '장소 미정'}
-                                            </ThemeDiv>
+                                            </p>
                                         )}
                                     </div>
 
                                     {/* 티켓 가격 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             티켓 가격 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -607,15 +679,15 @@ const EditEventPage = () => {
                                                 required
                                             />
                                         ) : (
-                                            <ThemeDiv className="px-2 py-1 rounded" isChildren={true}>
+                                            <p className="text-base font-medium break-words">
                                                 {event?.ticketPrice?.toLocaleString() || 0}원
-                                            </ThemeDiv>
+                                            </p>
                                         )}
                                     </div>
 
                                     {/* 최대 티켓 수 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             최대 티켓 수 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -629,15 +701,28 @@ const EditEventPage = () => {
                                                 required
                                             />
                                         ) : (
-                                            <ThemeDiv className="px-2 py-1 rounded" isChildren={true}>
+                                            <p className="text-base font-medium break-words">
                                                 {event?.seatCapacity || '제한 없음'}
-                                            </ThemeDiv>
+                                            </p>
                                         )}
                                     </div>
 
+                                    {/* 좌석 현황 (조회 모드) */}
+                                    {!isEditing && seatInfo && (
+                                        <div className="grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-baseline">
+                                            <span className="text-sm font-medium opacity-70">좌석 현황</span>
+                                            <p className="text-base font-medium break-words">
+                                                예매 {seatInfo.reservedQuantity} / {seatInfo.seatCapacity} · 남은 {remainingSeats}석
+                                                {hasReopenedSeats(event?.status, remainingSeats) && (
+                                                    <span className="ml-2 text-sm font-semibold whitespace-nowrap">여유 {remainingSeats}석</span>
+                                                )}
+                                            </p>
+                                        </div>
+                                    )}
+
                                     {/* 티켓 색상 */}
-                                    <div>
-                                        <label className="block text-sm font-medium mb-2">
+                                    <div className={isEditing ? undefined : 'grid grid-cols-[88px_1fr] md:grid-cols-[96px_1fr] gap-3 py-3 items-center'}>
+                                        <label className={isEditing ? 'block text-sm font-medium mb-2' : 'text-sm font-medium opacity-70'}>
                                             티켓 색상 {isEditing && <span className="text-red-500">*</span>}
                                         </label>
                                         {isEditing ? (
@@ -686,8 +771,8 @@ const EditEventPage = () => {
                         </div>
                         {/* 설명 섹션 - 1/3 */}
                         <div className="md:col-span-1">
-                            <ThemeDiv className="rounded-lg p-4 md:h-[550px]">
-                                <h2 className="text-lg font-semibold mb-3">공연 설명</h2>
+                            <ThemeDiv className="rounded-lg p-4 md:min-h-[550px]">
+                                <h2 className={`text-lg font-semibold pb-3 mb-4 border-b ${theme === 'normal' ? 'border-[rgba(0,0,0,0.1)]' : 'border-[rgba(255,255,255,0.2)]'}`}>공연 설명</h2>
                                 {isEditing ? (
                                     <Textarea
                                         theme={theme}
@@ -698,14 +783,15 @@ const EditEventPage = () => {
                                         className="md:min-h-[475px]"
                                     />
                                 ) : (
-                                    <ThemeDiv className="px-4 py-3 rounded md:min-h-[475px] md:max-h-[475px] overflow-y-auto whitespace-pre-wrap" isChildren={true}>
+                                    <p className="text-base leading-relaxed whitespace-pre-wrap break-words">
                                         {event?.description || '설명 없음'}
-                                    </ThemeDiv>
+                                    </p>
                                 )}
                             </ThemeDiv>
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </ThemeDiv>
     );

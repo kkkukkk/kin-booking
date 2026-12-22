@@ -32,7 +32,7 @@ const CancellationPolicy = ({ policy, onClose, onConfirm }: CancellationPolicyPr
 			<article className="mb-4">
 				<h3 className="font-semibold text-base md:text-xl mb-2">2. 유의 사항</h3>
 				<ul className="text-sm md:text-lg list-disc pl-5">
-					<li>공연별 티켓의 부분 환불은 불가능합니다.</li>
+					<li>취소·환불은 현재 보유자별 티켓 묶음 단위로 처리되며, 묶음 안의 일부 티켓만 환불할 수는 없습니다.</li>
 					<li>예매 취소 시, 사용하신 송금 계좌로 환불됩니다.</li>
 					<li>환불 요청은 관리자 확인 후 순차적으로 처리됩니다.</li>
 				</ul>

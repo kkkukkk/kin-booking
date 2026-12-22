@@ -14,7 +14,7 @@ import { useEventById } from '@/hooks/api/useEvents';
 import { EventStatus } from '@/types/model/events';
 import useToast from '@/hooks/useToast';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ReservationCardProps {
 	reservation: ReservationWithEventDto;
@@ -177,7 +177,7 @@ const ReservationCard = ({
 									theme === "dark" ? "text-white" :
 										"text-white"
 							)}>
-								{reservation.events?.eventDate ? dayjs(reservation.events.eventDate).format('YYYY년 MM월 DD일 HH:mm') : '일정 미정'}
+								{reservation.events?.eventDate ? formatKst(reservation.events.eventDate, 'YYYY년 MM월 DD일 HH:mm') : '일정 미정'}
 							</div>
 						</div>
 

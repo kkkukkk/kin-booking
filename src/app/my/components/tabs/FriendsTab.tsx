@@ -98,10 +98,10 @@ const FriendsTab = () => {
 								on={isActive}
 								neonVariant={tab.neonColor}
 							>
-								<div className="flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5">
+								<div className="flex items-center justify-center w-4 h-4 md:w-5 md:h-5">
 									<Icon />
 								</div>
-								<span className="truncate"><span className="hidden sm:inline">친구 </span>{tab.label}</span>
+								<span className="truncate"><span className="hidden md:inline">친구 </span>{tab.label}</span>
 							</Button>
 						);
 					})}

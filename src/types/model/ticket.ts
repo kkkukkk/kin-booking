@@ -21,6 +21,7 @@ export interface Ticket {
   ownerId: string;
   status: TicketStatus;
   transferredAt: string | null;
+  cancelRequestedAt: string | null;
   createdAt: string;
   updatedAt: string;
   color: string | null;

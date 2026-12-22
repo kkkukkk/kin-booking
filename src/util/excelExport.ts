@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { formatKst } from '@/util/kstDateTime';
 
 export interface TicketExportData {
   userName: string;
@@ -124,7 +125,7 @@ export const exportTicketsToExcel = (
   }
 
   // 파일명 생성
-  const defaultFilename = `티켓목록_${new Date().toISOString().split('T')[0]}.xlsx`;
+  const defaultFilename = `티켓목록_${formatKst(new Date().toISOString(), 'YYYY-MM-DD')}.xlsx`;
   const finalFilename = filename || defaultFilename;
 
   // 파일 다운로드

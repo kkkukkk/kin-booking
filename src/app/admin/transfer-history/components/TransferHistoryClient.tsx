@@ -268,7 +268,7 @@ const TransferHistoryClient = () => {
             </div>
 
             {/* 테이블 상단 정보 영역 */}
-            <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+            <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
                 {/* 총 개수 */}
                 <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
                     <span className="text-sm text-gray-400">

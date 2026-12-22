@@ -12,8 +12,8 @@ import { useAlert } from '@/providers/AlertProvider';
 import { UsersIcon } from '@/components/icon/FriendIcons';
 import UserInfo from '@/components/user/UserInfo';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
 import { useState } from 'react';
+import { formatKst } from '@/util/kstDateTime';
 
 const FriendList = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -127,7 +127,7 @@ const FriendList = () => {
             <UserInfo
               name={friend.counterpartName}
               email={friend.counterpartEmail}
-              subtitle={`${dayjs(friend.updatedAt || friend.createdAt).format('YYYY.MM.DD')} 친구됨`}
+              subtitle={`${formatKst(friend.updatedAt || friend.createdAt, 'YYYY.MM.DD')} 친구됨`}
               theme={theme}
               avatarSize="md"
               rightElement={

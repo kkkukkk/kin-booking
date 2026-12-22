@@ -1,7 +1,7 @@
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import { Reservation } from '@/types/model/reservation';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ReservationInfoProps {
     reservation: Reservation;
@@ -38,7 +38,7 @@ const ReservationInfo = ({
                 <div className="flex flex-col">
                     <span className={`${theme === 'neon' ? 'text-gray-400' : theme === 'dark' ? 'text-gray-400' : 'text-gray-500'} text-xs mb-1`}>예매일</span>
                     <span className={`font-medium`}>
-                        {dayjs(reservation.reservedAt).format('YYYY-MM-DD HH:mm')}
+                        {formatKst(reservation.reservedAt, 'YYYY-MM-DD HH:mm')}
                     </span>
                 </div>
             </div>

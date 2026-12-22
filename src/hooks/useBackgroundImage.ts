@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchBackgroundImage } from '@/api/appImages';
+import { publicStorageObjectUrl } from '@/util/storage';
 
 export const useBackgroundImage = () => {
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
@@ -16,15 +17,18 @@ export const useBackgroundImage = () => {
         if (imageUrl) {
           document.documentElement.style.setProperty('--background-image-url', `url('${imageUrl}')`);
         } else {
-          const fallbackUrl = 'https://smoemdfpvkatezrsrttu.supabase.co/storage/v1/object/public/kin/images/background.jpg';
-          document.documentElement.style.setProperty('--background-image-url', `url('${fallbackUrl}')`);
+          const fallbackUrl = publicStorageObjectUrl('kin/images/background.jpg');
+          if (fallbackUrl) {
+            document.documentElement.style.setProperty('--background-image-url', `url('${fallbackUrl}')`);
+          }
         }
       } catch (error) {
         console.error('배경 이미지 로드 실패:', error);
-        // 기본값 사용
-        const fallbackUrl = 'https://smoemdfpvkatezrsrttu.supabase.co/storage/v1/object/public/kin/images/background.jpg';
-        setBackgroundImageUrl(fallbackUrl);
-        document.documentElement.style.setProperty('--background-image-url', `url('${fallbackUrl}')`);
+        const fallbackUrl = publicStorageObjectUrl('kin/images/background.jpg');
+        if (fallbackUrl) {
+          setBackgroundImageUrl(fallbackUrl);
+          document.documentElement.style.setProperty('--background-image-url', `url('${fallbackUrl}')`);
+        }
       } finally {
         setLoading(false);
       }

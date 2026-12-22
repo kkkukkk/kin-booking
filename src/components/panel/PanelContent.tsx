@@ -15,7 +15,7 @@ import { useSession } from "@/hooks/useSession";
 import useToast from "@/hooks/useToast";
 import { useAlert } from "@/providers/AlertProvider";
 import MusicNoteIcon from "@/components/icon/MusicNoteIcon";
-import { useUserById } from "@/hooks/api/useUsers";
+import { useCurrentUser } from "@/hooks/api/useUsers";
 import { getUserHighestRole } from "@/util/userRole";
 import { UserRoleStatus } from '@/types/model/userRole';
 
@@ -42,7 +42,7 @@ const PanelContent = ({ isOpen, activeButtons, setActiveButtons, setOpen }: Pane
 	const { showAlert } = useAlert();
 
 	// 사용자 정보 조회
-	const { data: user } = useUserById(session?.user?.id || '');
+	const { data: user } = useCurrentUser();
 	// 사용자 권한 정보
 	const userRole = getUserHighestRole(user || null);
 

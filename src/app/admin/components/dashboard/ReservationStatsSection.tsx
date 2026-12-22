@@ -34,7 +34,7 @@ const ReservationStatsSection = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <motion.h2 
         className={`text-lg font-semibold`}
         initial={{ opacity: 0, x: -20 }}
@@ -44,15 +44,15 @@ const ReservationStatsSection = ({
         예매 현황
       </motion.h2>
 
-      <div className="space-y-4">
+      <div className="flex-1 grid grid-cols-3 gap-3 md:gap-4 lg:grid-cols-1 lg:grid-rows-3 lg:gap-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
           whileHover={{ scale: 1.02, y: -2 }}
-          className="transition-all duration-300"
+          className="transition-all duration-300 h-full"
         >
-          <ThemeDiv className={`p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center h-full ${getCardStyle()}`} isChildren>
             <div className="text-2xl font-bold text-purple-600 mb-1">
               {dashboardStats.totalReservations.toLocaleString()}
             </div>
@@ -65,9 +65,9 @@ const ReservationStatsSection = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
           whileHover={{ scale: 1.02, y: -2 }}
-          className="transition-all duration-300"
+          className="transition-all duration-300 h-full"
         >
-          <ThemeDiv className={`p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center h-full ${getCardStyle()}`} isChildren>
             <div className="text-2xl font-bold text-purple-600 mb-1">
               {dashboardStats.totalCancellations.toLocaleString()}
             </div>
@@ -80,9 +80,9 @@ const ReservationStatsSection = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
           whileHover={{ scale: 1.02, y: -2 }}
-          className="transition-all duration-300"
+          className="transition-all duration-300 h-full"
         >
-          <ThemeDiv className={`p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center h-full ${getCardStyle()}`} isChildren>
             <div className="text-2xl font-bold text-purple-600 mb-1">
               {dashboardStats.totalReservations > 0
                 ? ((dashboardStats.totalCancellations / dashboardStats.totalReservations) * 100).toFixed(1)
@@ -106,23 +106,23 @@ export const ReservationStatsSectionSkeleton = ({
   getMediumTextColor: () => string;
 }) => {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <h2 className={`text-lg font-semibold ${getMediumTextColor()}`}>
         예매 현황
       </h2>
 
-      <div className="space-y-4">
-        <ThemeDiv className="p-4 rounded-lg text-center" isChildren>
+      <div className="flex-1 grid grid-cols-3 gap-3 md:gap-4 lg:grid-cols-1 lg:grid-rows-3 lg:gap-4">
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center h-full" isChildren>
           <div className={`h-8 rounded w-20 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>총 예매</div>
         </ThemeDiv>
 
-        <ThemeDiv className="p-4 rounded-lg text-center" isChildren>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center h-full" isChildren>
           <div className={`h-8 rounded w-20 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>총 취소</div>
         </ThemeDiv>
 
-        <ThemeDiv className="p-4 rounded-lg text-center" isChildren>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center h-full" isChildren>
           <div className={`h-8 rounded w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>취소율</div>
         </ThemeDiv>

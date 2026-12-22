@@ -6,7 +6,7 @@ export const useDashboardStats = () => {
   return useQuery({
     queryKey: ['dashboard_stats'],
     queryFn: getDashboardStats,
-    staleTime: 5 * 60 * 1000, // 5분
+    staleTime: 1 * 60 * 1000, // 1분
   });
 };
 
@@ -15,7 +15,7 @@ export const useEventStats = () => {
   return useQuery({
     queryKey: ['event_stats'],
     queryFn: getEventStats,
-    staleTime: 5 * 60 * 1000, // 5분
+    staleTime: 1 * 60 * 1000, // 1분
   });
 };
 
@@ -24,6 +24,6 @@ export const useUserStats = () => {
   return useQuery({
     queryKey: ['user_stats'],
     queryFn: getUserStats,
-    staleTime: 5 * 60 * 1000, // 5분
+    staleTime: 1 * 60 * 1000, // 1분
   });
 };

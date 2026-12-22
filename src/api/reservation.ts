@@ -1,3 +1,9 @@
+import {
+	ConfirmReservationPaymentInput,
+	ConfirmReservationResult,
+	buildConfirmTicketData,
+	parseConfirmReservationResult,
+} from '@/util/confirmReservation';
 import { PaginationParams } from "@/util/pagination/type";
 import { supabase } from "@/lib/supabaseClient";
 import { getPaginationRange } from "@/util/pagination/pagination";
@@ -5,7 +11,6 @@ import {toCamelCaseKeys, toSnakeCaseKeys} from "@/util/case/case";
 import { CreateReservationDto, FetchReservationDto, FetchReservationResponseDto, ReservationWithEventDto } from "@/types/dto/reservation";
 import { Reservation } from "@/types/model/reservation";
 import { generateRandomGradient, generateNeonGradient } from "@/util/gradientGenerator";
-import { EventStatus } from "@/types/model/events";
 
 export const fetchReservation = async (params?: PaginationParams & FetchReservationDto): Promise<FetchReservationResponseDto> => {
 	let query = supabase.from('reservations').select('*', { count: 'exact' });
@@ -185,30 +190,70 @@ export const approveReservation = async (reservationId: string): Promise<void> =
 	});
 
 	if (transactionError) throw transactionError;
-	
-	// 6. 매진 체크 및 공연 상태 업데이트
-	const { data: updatedTickets, error: countUpdatedError } = await supabase
+
+	// 매진(soldout) 처리는 approve_reservation_safe(RPC) 안에서 수행하므로 프론트에서 events를 직접 UPDATE하지 않음
+};
+
+// 예매 확정 + 입금 저장 (원자적): 입금 INSERT와 확정·티켓 생성을 DB의 한 트랜잭션에서 처리한다.
+// 실패하면 입금도 함께 롤백되므로 프론트에서 payment_transactions를 따로 INSERT하지 않는다.
+export const confirmReservationWithPayment = async (
+	input: ConfirmReservationPaymentInput,
+): Promise<ConfirmReservationResult> => {
+	// 1. 예약 정보 조회
+	const { data: reservation, error: reservationError } = await supabase
+		.from('reservations')
+		.select('*')
+		.eq('id', input.reservationId)
+		.single();
+
+	if (reservationError) throw reservationError;
+
+	// 2. 이벤트 정보 조회 (seat_capacity)
+	const { data: event, error: eventError } = await supabase
+		.from('events')
+		.select('seat_capacity')
+		.eq('id', reservation.event_id)
+		.single();
+
+	if (eventError) throw eventError;
+
+	// 3. 좌석 수 미리 체크 (active, cancel_requested 상태 포함)
+	const { data: currentTickets, error: countError } = await supabase
 		.from('ticket')
 		.select('id', { count: 'exact' })
 		.eq('event_id', reservation.event_id)
 		.in('status', ['active', 'cancel_requested']);
-		
-	if (countUpdatedError) throw countUpdatedError;
-	
-	const totalTicketCount = updatedTickets?.length || 0;
-	
-	// 매진인 경우 공연 상태를 SoldOut으로 변경
-	if (totalTicketCount >= event.seat_capacity) {
-		const { error: updateEventError } = await supabase
-			.from('events')
-			.update({ status: EventStatus.SoldOut })
-			.eq('id', reservation.event_id);
-			
-		if (updateEventError) {
-			console.error('공연 상태 업데이트 실패:', updateEventError);
-			// 공연 상태 업데이트 실패는 티켓 생성 성공을 막지 않음
-		}
+
+	if (countError) throw countError;
+
+	const currentTicketCount = currentTickets?.length || 0;
+	const availableSeats = event.seat_capacity - currentTicketCount;
+
+	if (availableSeats < reservation.quantity) {
+		throw new Error(`좌석 수 부족: 요청 ${reservation.quantity}석, 남은 좌석 ${availableSeats}석`);
 	}
+
+	// 4. 티켓 데이터 (희귀 여부·희귀 색만 정하고, 일반 티켓 색은 DB가 채운다)
+	const ticketData = buildConfirmTicketData(
+		reservation.quantity,
+		Math.random,
+		(useNeon) => (useNeon ? generateNeonGradient() : generateRandomGradient()),
+	);
+
+	// 5. 입금 저장 + 확정 + 티켓 생성
+	const { data, error } = await supabase.rpc('confirm_reservation_with_payment', {
+		p_reservation_id: input.reservationId,
+		p_ticket_data: ticketData,
+		p_amount: input.amount,
+		p_account_holder: input.accountHolder,
+		p_note: input.note.trim() ? input.note : null,
+	});
+
+	if (error) throw error;
+
+	const result = parseConfirmReservationResult(data);
+	if (!result) throw new Error('예매 확정 응답 형식이 올바르지 않습니다.');
+	return result;
 };
 
 // 예매 취소 (대기중인 예매만)
