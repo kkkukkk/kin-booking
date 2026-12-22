@@ -218,15 +218,15 @@ export const confirmReservationWithPayment = async (
 	if (eventError) throw eventError;
 
 	// 3. 좌석 수 미리 체크 (active, cancel_requested 상태 포함)
-	const { data: currentTickets, error: countError } = await supabase
+	const { count, error: countError } = await supabase
 		.from('ticket')
-		.select('id', { count: 'exact' })
+		.select('id', { count: 'exact', head: true })
 		.eq('event_id', reservation.event_id)
 		.in('status', ['active', 'cancel_requested']);
 
 	if (countError) throw countError;
 
-	const currentTicketCount = currentTickets?.length || 0;
+	const currentTicketCount = count ?? 0;
 	const availableSeats = event.seat_capacity - currentTicketCount;
 
 	if (availableSeats < reservation.quantity) {

@@ -54,17 +54,19 @@ const LoginClient = () => {
 		}
 	};
 
+	const [redirecting, setRedirecting] = useState(false);
+	const resolvedSessionKeyRef = useRef<string | null>(null);
+
 	const handleLogin = async () => {
 		if (!email) {
 			showToast({ iconType: "warning", message: "이메일을 입력해주세요", autoCloseTime: 3000, });
 		} else if (!password) {
 			showToast({ iconType: "warning", message: "비밀번호를 입력해주세요", autoCloseTime: 3000, });
 		} else {
+			resolvedSessionKeyRef.current = null;
 			await login({ email, password });
 		}
 	}
-
-	const [redirecting, setRedirecting] = useState(false);
 
 	useEffect(() => {
 		if (!prevAuthPending.current && authPending) {
@@ -77,13 +79,43 @@ const LoginClient = () => {
 	}, [authPending, showSpinner, hideSpinner]);
 
 	useEffect(() => {
-		if (loading || !session || redirecting) return;
+		if (loading) return;
+		if (!session) {
+			resolvedSessionKeyRef.current = null;
+			return;
+		}
 
+		const sessionKey = session.access_token || session.user.id;
+		if (resolvedSessionKeyRef.current === sessionKey) return;
+		resolvedSessionKeyRef.current = sessionKey;
+
+		let cancelled = false;
 		setRedirecting(true);
+
 		resolvePostLoginPath(session)
-			.then((path) => router.replace(path))
-			.catch(() => setRedirecting(false));
-	}, [loading, session, router, redirecting]);
+			.then((path) => {
+				if (!cancelled) {
+					router.replace(path);
+				}
+			})
+			.catch((error) => {
+				if (cancelled) return;
+				setRedirecting(false);
+				const message = error instanceof Error ? error.message : '';
+				showToast({
+					iconType: 'error',
+					message:
+						message === 'Account is not active'
+							? '비활성화된 계정이에요. 관리자에게 문의해주세요.'
+							: '로그인 후 상태를 확인하는 중 오류가 발생했어요. 다시 시도해주세요.',
+					autoCloseTime: 4000,
+				});
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [loading, session, router, showToast]);
 
 	if (loading || redirecting) {
 		return null;
@@ -121,7 +153,10 @@ const LoginClient = () => {
 				<div className={"flex flex-col gap-2 flex-1 min-h-0 justify-center"}>
 					<button
 						type="button"
-						onClick={() => kakaoLogin()}
+						onClick={() => {
+							resolvedSessionKeyRef.current = null;
+							kakaoLogin();
+						}}
 						disabled={authPending}
 						className={clsx(
 							'w-full rounded-md py-2.5 text-base font-semibold transition-opacity',

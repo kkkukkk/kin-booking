@@ -35,14 +35,20 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	const { loading, isLoggedIn } = useSession();
 	const { showToast } = useToast();
 	const searchParams = useSearchParams();
-	const isLoggedOut = searchParams.get('loggedOut') === '1';
+	const pathIsPublic = isPublicPath(pathname);
+	// ?loggedOut=1 예외는 로그아웃 직후 랜딩하는 /login 공개 경로에만 한정 (보호 경로·온보딩 가드 우회 차단)
+	const isLoggedOut = pathname === '/login' && searchParams.get('loggedOut') === '1';
 	const isLoggingOut = typeof window !== 'undefined' && localStorage.getItem('isLoggingOut') === '1';
 
 	const [ready, setReady] = useState(false);
-	const pathIsPublic = isPublicPath(pathname);
 
 	const isAdminPath = pathname?.startsWith('/admin');
-	const { needsOnboarding, isLoading: onboardingLoading } = useNeedsOnboarding(
+	const {
+		needsOnboarding,
+		isLoading: onboardingLoading,
+		isError: onboardingError,
+		refetch: refetchOnboarding,
+	} = useNeedsOnboarding(
 		isLoggedIn && !isLoggingOut && !isLoggedOut,
 	);
 	const { data: user, isLoading: userLoading } = useCurrentUser();
@@ -97,20 +103,36 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	}, [loading, isLoggedIn, pathname, pathIsPublic, router, showToast, isLoggedOut, isLoggingOut]);
 
 	useEffect(() => {
-		if (loading || onboardingLoading || !isLoggedIn || isLoggingOut || isLoggedOut) return;
+		if (loading || onboardingLoading || onboardingError || !isLoggedIn || isLoggingOut || isLoggedOut) return;
 		if (!pathname || isOnboardingAllowedPath(pathname)) return;
 
 		if (needsOnboarding) {
 			router.replace(SIGNUP_CHECK_PATH);
 		}
-	}, [loading, onboardingLoading, isLoggedIn, needsOnboarding, pathname, router, isLoggingOut, isLoggedOut]);
+	}, [loading, onboardingLoading, onboardingError, isLoggedIn, needsOnboarding, pathname, router, isLoggingOut, isLoggedOut]);
 
 	if (isLoggingOut || isLoggedOut) return <>{children}</>;
+
+	// 온보딩 상태 조회 실패 시 fail-closed: 보호 경로 통과 차단
+	if (isLoggedIn && onboardingError && pathname && !pathIsPublic && !isOnboardingAllowedPath(pathname)) {
+		return (
+			<div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4 text-center">
+				<p className="text-sm text-gray-300">계정 상태를 확인하지 못했어요. 잠시 후 다시 시도해주세요.</p>
+				<button
+					type="button"
+					onClick={() => refetchOnboarding()}
+					className="px-4 py-2 rounded-md border border-gray-500 text-sm hover:bg-gray-500/10"
+				>
+					다시 시도
+				</button>
+			</div>
+		);
+	}
 
 	if (isAdminPath) {
 		// 로그인한 일반 사용자(USER)도 여기서 막지 않는다: /admin 레이아웃의 AdminAccessGuard가 '권한 없음' 화면을 보여준다.
 		// 비로그인은 위 effect가 /login으로 보낸다.
-		if (!isLoggedIn || onboardingLoading || needsOnboarding || userLoading || !user) {
+		if (!isLoggedIn || onboardingLoading || onboardingError || needsOnboarding || userLoading || !user) {
 			return null;
 		}
 	}

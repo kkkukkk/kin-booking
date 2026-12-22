@@ -37,7 +37,7 @@ const SignupCheckClient = () => {
 	const queryClient = useQueryClient();
 	const theme = useAppSelector((state: RootState) => state.theme.current);
 	const { session, loading: sessionLoading } = useSession();
-	const { data: onboardingStatus, isLoading: statusLoading } = useOnboardingStatus(!!session);
+	const { data: onboardingStatus, isLoading: statusLoading, isError: statusError, refetch: refetchStatus } = useOnboardingStatus(!!session);
 	const [view, setView] = useState<CheckView>(null);
 	const [recovering, setRecovering] = useState(true);
 	const isBusy = sessionLoading || statusLoading || recovering || !session;
@@ -103,6 +103,19 @@ const SignupCheckClient = () => {
 				<p className={clsx('text-sm text-center', theme === 'normal' ? 'text-gray-500' : 'text-gray-400')}>
 					가입 정보를 확인하는 중이에요…
 				</p>
+			</div>
+		);
+	}
+
+	if (statusError) {
+		return (
+			<div className="flex flex-col items-center justify-center gap-4 py-16 px-4 text-center">
+				<p className={clsx('text-sm', theme === 'normal' ? 'text-gray-600' : 'text-gray-300')}>
+					가입 상태를 확인하지 못했어요. 잠시 후 다시 시도해주세요.
+				</p>
+				<Button theme="dark" padding="px-4 py-2" onClick={() => refetchStatus()} reverse={theme === 'normal'} light={theme !== 'normal'}>
+					다시 시도
+				</Button>
 			</div>
 		);
 	}

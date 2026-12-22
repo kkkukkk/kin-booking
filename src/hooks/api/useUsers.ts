@@ -136,10 +136,10 @@ export const useUserById = (userId: string) => {
 /** public.users 프로필이 있는 경우에만 조회 (OAuth 미가입 세션에서 406 방지) */
 export const useCurrentUser = () => {
 	const { session, isLoggedIn, loading: sessionLoading } = useSession();
-	const { needsOnboarding, isLoading: onboardingLoading } = useNeedsOnboarding(isLoggedIn);
+	const { needsOnboarding, isLoading: onboardingLoading, isError: onboardingError } = useNeedsOnboarding(isLoggedIn);
 	const { appUserId, isLoading: appUserIdLoading } = useAppUserId();
-	const canFetchUser = isLoggedIn && !needsOnboarding && !onboardingLoading && !!appUserId;
-	const userQuery = useUserById(appUserId ?? '');
+	const canFetchUser = isLoggedIn && !needsOnboarding && !onboardingLoading && !onboardingError && !!appUserId;
+	const userQuery = useUserById(canFetchUser ? (appUserId ?? '') : '');
 
 	return {
 		...userQuery,

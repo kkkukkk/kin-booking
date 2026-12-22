@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
+import { clearPendingSocialAuthId } from '@/constants/authMapping';
 import { SignupMethod } from '@/types/model/signupMethod';
 import { EnsureSocialMappingResult, LinkSocialToExistingAccountResult } from '@/types/model/authMapping';
 
@@ -78,7 +79,17 @@ export const linkAccountByMapping = async ({
 		throw signInError;
 	}
 
-	return linkSocialToExistingAccountByMapping(socialAuthId, provider);
+	try {
+		return await linkSocialToExistingAccountByMapping(socialAuthId, provider);
+	} catch (linkError) {
+		clearPendingSocialAuthId();
+		try {
+			await supabase.auth.signOut();
+		} catch {
+			// signOut 실패가 원래 연동 실패 원인을 덮지 않도록 무시
+		}
+		throw linkError;
+	}
 };
 
 /**

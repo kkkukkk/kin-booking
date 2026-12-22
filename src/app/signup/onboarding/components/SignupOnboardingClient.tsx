@@ -65,6 +65,9 @@ const SignupOnboardingClient = () => {
 
 	const [isDuplicateEmail, setIsDuplicateEmail] = useState<boolean | null>(null);
 	const [isDuplicatePhone, setIsDuplicatePhone] = useState<boolean | null>(null);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const submittingRef = useRef(false);
+	const appliedCredentialsRef = useRef<{ email: string; password: string; needsEmailUpdate: boolean } | null>(null);
 
 	const toastConfigs = {
 		consent: {
@@ -140,7 +143,7 @@ const SignupOnboardingClient = () => {
 	}, [steps, step]);
 
 	const handleComplete = async () => {
-		if (!session) return;
+		if (!session || submittingRef.current) return;
 
 		const resolvedEmail = session.user.email ?? email;
 		if (!isValidName || !isValidPassword || !isValidPhone || !resolvedEmail) {
@@ -153,12 +156,36 @@ const SignupOnboardingClient = () => {
 			return;
 		}
 
+		submittingRef.current = true;
+		setIsSubmitting(true);
+
 		try {
-			await setAuthCredentialsForOnboarding({
-				email: resolvedEmail,
-				password,
-				needsEmailUpdate: needsEmailStep,
-			});
+			const applied = appliedCredentialsRef.current;
+			const credentialsAlreadyApplied =
+				applied !== null
+				&& applied.password === password
+				&& applied.needsEmailUpdate === needsEmailStep
+				&& (!needsEmailStep || applied.email === resolvedEmail);
+
+			if (!credentialsAlreadyApplied) {
+				try {
+					await setAuthCredentialsForOnboarding({
+						email: resolvedEmail,
+						password,
+						needsEmailUpdate: needsEmailStep,
+					});
+				} catch (credError) {
+					const credMessage = credError instanceof Error ? credError.message : '';
+					if (!credMessage.includes('New password should be different from the old password')) {
+						throw credError;
+					}
+				}
+				appliedCredentialsRef.current = {
+					email: resolvedEmail,
+					password,
+					needsEmailUpdate: needsEmailStep,
+				};
+			}
 
 			await completeOnboardingAsync({
 				name,
@@ -209,6 +236,9 @@ const SignupOnboardingClient = () => {
 				iconType: 'error',
 				autoCloseTime: 3000,
 			});
+		} finally {
+			submittingRef.current = false;
+			setIsSubmitting(false);
 		}
 	};
 
@@ -250,6 +280,7 @@ const SignupOnboardingClient = () => {
 	};
 
 	const onNext = async () => {
+		if (submittingRef.current) return;
 		hideToast();
 		const { canProceed, toastKey } = getStepStatus();
 		if (!canProceed) {
@@ -360,17 +391,18 @@ const SignupOnboardingClient = () => {
 		}
 	};
 
-	const prevIsPending = useRef(false);
+	const isBusy = isSubmitting || isPending;
+	const prevIsBusy = useRef(false);
 
 	useEffect(() => {
-		if (!prevIsPending.current && isPending) {
+		if (!prevIsBusy.current && isBusy) {
 			showSpinner();
 		}
-		if (prevIsPending.current && !isPending) {
+		if (prevIsBusy.current && !isBusy) {
 			hideSpinner();
 		}
-		prevIsPending.current = isPending;
-	}, [isPending, showSpinner, hideSpinner]);
+		prevIsBusy.current = isBusy;
+	}, [isBusy, showSpinner, hideSpinner]);
 
 	if (sessionLoading || !session) {
 		return null;
@@ -433,7 +465,7 @@ const SignupOnboardingClient = () => {
 					reverse={theme === 'normal'}
 					light={theme !== 'normal'}
 					className="font-semibold"
-					disabled={isPending}
+					disabled={isBusy}
 				>
 					{step === 'phoneNumber' ? '가입하기' : '다음'}
 				</Button>

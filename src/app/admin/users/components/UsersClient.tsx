@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useUsers, useUpdateUserRole } from '@/hooks/api/useUsers';
+import { useUsers, useUserById, useUpdateUserRole } from '@/hooks/api/useUsers';
 import { resendConfirmationEmail } from '@/api/auth';
 import useDebounce from '@/hooks/useDebounce';
 import { useRoles } from '@/hooks/api/useRoles';
@@ -31,8 +31,8 @@ const UsersClient = () => {
   const { showToast } = useToast();
   const { appUserId } = useAppUserId();
 
-  const { data: currentUser } = useUsers({ id: appUserId ?? undefined });
-  const currentUserRole = getUserHighestRole(currentUser?.data?.[0] || null);
+  const { data: currentUser } = useUserById(appUserId ?? '');
+  const currentUserRole = getUserHighestRole(appUserId ? (currentUser ?? null) : null);
   const isMaster = currentUserRole === UserRoleStatus.Master;
   // 역할 변경 창은 MASTER만 열 수 있다 (Jin 결정). DB는 MANAGER의 USER↔MEMBER 변경을 허용하지만 UI는 더 엄격하게 막는다
   const canChangeRoles = isMaster;

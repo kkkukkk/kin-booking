@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useUsers } from '@/hooks/api/useUsers';
+import { useUserById } from '@/hooks/api/useUsers';
 import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { getUserHighestRole } from '@/util/userRole';
 import { UserRoleStatus } from '@/types/model/userRole';
@@ -12,9 +12,9 @@ import { getAdminPageAccess } from '@/util/adminPageAccess';
 export const useAdminAuth = () => {
 	const { appUserId, isLoading } = useAppUserId();
 
-	const { data: currentUserResponse, isLoading: userLoading } = useUsers({ id: appUserId ?? undefined });
-	const currentUser = currentUserResponse?.data?.[0];
-	const currentUserRole = getUserHighestRole(currentUser || null);
+	const { data: fetchedUser, isLoading: userLoading } = useUserById(appUserId ?? '');
+	const currentUser = appUserId ? (fetchedUser ?? undefined) : undefined;
+	const currentUserRole = getUserHighestRole(currentUser ?? null);
 
 	const isMaster = currentUserRole === UserRoleStatus.Master;
 	const isManager = currentUserRole === UserRoleStatus.Manager;

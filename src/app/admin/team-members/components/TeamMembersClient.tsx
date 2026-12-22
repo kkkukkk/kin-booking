@@ -14,7 +14,7 @@ import TeamMemberModal from './TeamMemberModal';
 import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { getUserHighestRole } from '@/util/userRole';
 import { UserRoleStatus } from '@/types/model/userRole';
-import { useUsers } from '@/hooks/api/useUsers';
+import { useUserById } from '@/hooks/api/useUsers';
 import useToast from '@/hooks/useToast';
 import { useAlert } from '@/providers/AlertProvider';
 import { StatusBadge } from '@/components/status/StatusBadge';
@@ -34,8 +34,8 @@ const TeamMembersClient = () => {
     const { data: teamMembers, isLoading, error, refetch } = useTeamMembers();
     const updateTeamMemberMutation = useUpdateTeamMember();
 
-    const { data: currentUser } = useUsers({ id: appUserId ?? undefined });
-    const currentUserRole = getUserHighestRole(currentUser?.data?.[0] || null);
+    const { data: currentUser } = useUserById(appUserId ?? '');
+    const currentUserRole = getUserHighestRole(appUserId ? (currentUser ?? null) : null);
     // 팀 관리(활성 토글·순서·역할)는 MASTER/MANAGER 전용
     const canManageTeam = currentUserRole === UserRoleStatus.Master || currentUserRole === UserRoleStatus.Manager;
 

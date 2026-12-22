@@ -9,6 +9,8 @@ import { useCheckFriendStatus, useSendFriendRequest } from '@/hooks/api/useFrien
 import { FriendStatus } from '@/types/model/friends';
 import { useState } from 'react';
 import { useAlert } from '@/providers/AlertProvider';
+import ThemeDiv from '@/components/base/ThemeDiv';
+import clsx from 'clsx';
 
 interface UserSearchResultProps {
   user: {
@@ -118,8 +120,8 @@ const UserSearchResult = ({ user }: UserSearchResultProps) => {
       <Button
         onClick={handleSendRequest}
         theme="dark"
-        padding="px-2 py-1.5"
-        fontSize="text-xs"
+        padding="min-h-11 md:min-h-9 px-3 py-0"
+        fontSize="text-sm"
         className="font-semibold"
         disabled={isSending}
       >
@@ -129,21 +131,28 @@ const UserSearchResult = ({ user }: UserSearchResultProps) => {
   };
 
   return (
-    <div className="flex items-center justify-between rounded-lg p-3 transition-colors">
+    <ThemeDiv
+      className={clsx(
+        "px-4 py-3 rounded-lg border transition-all duration-200",
+      )}
+      isChildren
+    >
+    <div className="flex items-center justify-between gap-3">
       {/* 사용자 정보 */}
       <UserInfo
         name={user.name}
         email={user.email}
         theme={theme}
-        avatarSize="sm"
+        avatarSize="md"
         maskEmail={true}
       />
 
       {/* 액션 버튼/뱃지 */}
-      <div>
+      <div className="flex items-center flex-shrink-0">
         {getActionButton()}
       </div>
     </div>
+    </ThemeDiv>
   );
 };
 

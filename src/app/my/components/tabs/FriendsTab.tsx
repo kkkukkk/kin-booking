@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import Button from '@/components/base/Button';
-import ThemeDiv from '@/components/base/ThemeDiv';
 import { motion } from 'framer-motion';
 import FriendList from '@/app/my/components/tabs/friend/FriendList';
 import FriendRequests from '@/app/my/components/tabs/friend/FriendRequests';
@@ -90,8 +89,8 @@ const FriendsTab = () => {
 								key={tab.id}
 								onClick={() => handleTabChange(tab.id)}
 								theme={theme}
-								padding={'py-1.5 px-3 md:py-2 md:px-4'}
-								className={`gap-1.5 md:gap-2 font-semibold relative text-sm`}
+								padding={'px-3 md:px-4'}
+								className={`min-h-11 gap-1.5 md:gap-2 font-semibold relative text-sm`}
 								style={{ minWidth: 'auto' }}
 								reverse={theme === 'normal'}
 								light={true}
@@ -108,16 +107,14 @@ const FriendsTab = () => {
 				</div>
 			</motion.div>
 
-			<ThemeDiv className="p-4 md:p-6 rounded" isChildren>
-				<motion.div
+			<motion.div
 					key={activeTab}
 					initial={{ opacity: 0, x: 20 }}
 					animate={{ opacity: 1, x: 0 }}
 					transition={{ duration: 0.3 }}
 				>
 					{renderTabContent()}
-				</motion.div>
-			</ThemeDiv>
+			</motion.div>
 		</>
 	);
 };

@@ -17,9 +17,11 @@ export const useOnboardingStatus = (enabled: boolean) => {
 
 export const useNeedsOnboarding = (isLoggedIn: boolean) => {
 	const query = useOnboardingStatus(isLoggedIn);
+	const isOnboardingError = isLoggedIn && query.isError;
 
 	return {
 		...query,
+		isError: isOnboardingError,
 		needsOnboarding: query.data ? !isOnboardingComplete(query.data) : false,
 	};
 };

@@ -204,18 +204,18 @@ const RefundInfoModal = ({
             return;
         }
 
+        if (!appUserId) {
+            showToast({
+                message: '로그인 정보를 찾을 수 없습니다. 다시 로그인해주세요.',
+                iconType: 'error',
+                autoCloseTime: 3000
+            });
+            return;
+        }
+
         showSpinner();
 
         try {
-            if (!appUserId) {
-                showToast({ 
-                    message: '로그인 정보를 찾을 수 없습니다. 다시 로그인해주세요.', 
-                    iconType: 'error',
-                    autoCloseTime: 3000
-                });
-                return;
-            }
-
             await createTransactionMutation.mutateAsync({
                 reservationId: ticketGroup.reservationId,
                 userId: ticketGroup.ownerId,
@@ -229,16 +229,15 @@ const RefundInfoModal = ({
                 operatorId: appUserId,
             });
 
-            hideSpinner();
-
             onSuccess();
             onClose();
         } catch (error) {
-            hideSpinner();
             showToast({
                 message: getPermissionErrorMessage(error) ?? `환불 정보 저장에 실패했습니다: ${error instanceof Error ? error.message : '알 수 없는 오류'}`,
                 iconType: 'error'
             });
+        } finally {
+            hideSpinner();
         }
     };
 
