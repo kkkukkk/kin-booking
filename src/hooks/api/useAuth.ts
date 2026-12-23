@@ -1,5 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
-import { login, logout, register } from '@/api/auth';
+// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+// import { login, logout, register, signInWithGoogle, signInWithKakao } from '@/api/auth';
+import { login, logout, register, signInWithKakao } from '@/api/auth';
 import useToast from '@/hooks/useToast';
 
 export const useLogin = () => {
@@ -23,13 +25,13 @@ export const useLogin = () => {
 				});
 			} else if (error.message === "Account is not active") {
 				showToast({
-					message: "비활성화(탈퇴 등)된 계정입니다. 관리자에게 문의해주세요.",
+					message: "비활성화(탈퇴 등)된 계정이에요. 관리자에게 문의해주세요.",
 					iconType: "error",
 					autoCloseTime: 3000,
 				});
 			} else {
 				showToast({
-					message: "로그인 중 오류가 발생했습니다.",
+					message: "로그인 중 오류가 발생했어요.",
 					iconType: "error",
 					autoCloseTime: 3000,
 				});
@@ -39,34 +41,52 @@ export const useLogin = () => {
 	});
 };
 
+export const useKakaoLogin = () => {
+	const { showToast } = useToast();
+
+	return useMutation({
+		mutationFn: signInWithKakao,
+		onError: () => {
+			showToast({
+				message: '카카오 로그인 중 오류가 발생했어요.',
+				iconType: 'error',
+				autoCloseTime: 3000,
+			});
+		},
+		retry: false,
+	});
+};
+
+// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+// export const useGoogleLogin = () => {
+// 	const { showToast } = useToast();
+//
+// 	return useMutation({
+// 		mutationFn: signInWithGoogle,
+// 		onError: () => {
+// 			showToast({
+// 				message: '구글 로그인 중 오류가 발생했어요.',
+// 				iconType: 'error',
+// 				autoCloseTime: 3000,
+// 			});
+// 		},
+// 		retry: false,
+// 	});
+// };
+
 export const useRegister = () => {
 	const { showToast } = useToast();
 
 	const mutation = useMutation({
 		mutationFn: register,
-		onError: (error: Error) => {
-			console.error('Register error:', error);
-
-			// 에러 메시지에 따른 적절한 토스트 메시지 표시
-			if (error.message.includes("already registered")) {
-				showToast({
-					message: "이미 가입된 이메일입니다.",
-					iconType: "error",
-					autoCloseTime: 3000,
-				});
-			} else if (error.message.includes("password")) {
-				showToast({
-					message: "비밀번호를 확인해주세요.",
-					iconType: "error",
-					autoCloseTime: 3000,
-				});
-			} else {
-				showToast({
-					message: "회원가입 중 오류가 발생했습니다.",
-					iconType: "error",
-					autoCloseTime: 3000,
-				});
-			}
+		onError: () => {
+			showToast({
+				// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+				// message: '이메일 회원가입은 종료됐어요. 카카오 또는 구글로 시작해주세요.',
+				message: '이메일 회원가입은 종료됐어요. 카카오로 시작해주세요.',
+				iconType: 'warning',
+				autoCloseTime: 4000,
+			});
 		},
 	});
 
@@ -84,7 +104,7 @@ export const useLogout = () => {
 			if (typeof window !== 'undefined') {
 				localStorage.setItem('isLoggingOut', '1');
 			}
-			// 세션 삭제를 200ms 늦춤 (ui 반짝임 방지)
+			// 세션 삭제 200ms 늦춤
 			await new Promise((resolve) => setTimeout(resolve, 200));
 			return logout();
 		},
@@ -98,12 +118,12 @@ export const useLogout = () => {
 		},
 		onError: (error: Error) => {
 			console.error('Logout error:', error);
-			// 에러 발생 시에도 플래그 정리
+			// 에러 발생 시 플래그 정리
 			if (typeof window !== 'undefined') {
 				localStorage.removeItem('isLoggingOut');
 			}
 			showToast({
-				message: "로그아웃 중 오류가 발생했습니다.",
+				message: "로그아웃 중 오류가 발생했어요.",
 				iconType: "error",
 				autoCloseTime: 3000,
 			});

@@ -6,7 +6,7 @@ import { useEventMedia } from "@/hooks/api/useEventMedia";
 import ThemeDiv from "@/components/base/ThemeDiv";
 import Button from "@/components/base/Button";
 import { useRouter } from "next/navigation";
-import dayjs from "dayjs";
+import { formatKst } from '@/util/kstDateTime';
 
 interface MainEventCardProps {
   event: EventWithCurrentStatus;
@@ -26,19 +26,19 @@ const MainEventCard = ({ event, theme, variant = "large" }: MainEventCardProps) 
   const posterContainerSize = isHero
     ? "w-full max-w-xs md:max-w-sm aspect-[602/852]"
     : isLarge
-      ? "w-36 h-440 md:w-56 md:h-80"
+      ? "w-36 h-52 md:w-56 md:h-80"
       : "w-32 h-40 md:w-36 md:h-44 relative";
 
   const titleSize = isHero
     ? "text-xl font-bold"
     : isLarge
-      ? "text-lg md:text-2xl font-bold"
+      ? "text-base md:text-lg font-semibold"
       : "text-sm font-semibold";
 
   const dateSize = isHero
     ? "text-base"
     : isLarge
-      ? "text-sm md:text-base"
+      ? "text-xs md:text-sm"
       : "text-xs";
 
   const handleDetailClick = () => {
@@ -47,10 +47,11 @@ const MainEventCard = ({ event, theme, variant = "large" }: MainEventCardProps) 
 
   return (
     <ThemeDiv
-      className={`p-2 flex flex-col items-center shadow-md rounded mb-2 transition-all duration-300 hover:scale-105 ${isHero ? "w-full" : isLarge ? "w-full" : "w-fit"}`}
+      className={`p-2 flex flex-col items-center shadow-md rounded mb-2 transition-all duration-300 hover:scale-105 ${isHero ? "w-full" : isLarge ? "w-full cursor-pointer touch-manipulation" : "w-fit"}`}
       isChildren
+      onClick={isLarge ? handleDetailClick : undefined}
     >
-      <div className={`${posterContainerSize} flex justify-center overflow-hidden ${isSmall ? '' : 'py-2'}`}>
+      <div className={`${posterContainerSize} relative flex justify-center overflow-hidden ${isSmall ? '' : 'py-2'}`}>
         <EventPosterWrapper
           eventName={event.eventName}
           posterData={posterData}
@@ -64,12 +65,19 @@ const MainEventCard = ({ event, theme, variant = "large" }: MainEventCardProps) 
             isSmall
               ? {
                 title: event.eventName,
-                subtitle: dayjs(event.eventDate).format('MM/DD HH:mm'),
+                subtitle: formatKst(event.eventDate, 'MM/DD HH:mm'),
                 showOverlay: true,
               }
               : undefined
           }
         />
+        {/* 매진 표시: 공연 목록 카드와 같은 기준(event.isSoldOut) */}
+        {isLarge && event.isSoldOut && (
+          // 컨테이너의 py-2 안쪽, 실제 포스터(EventPosterWrapper) 영역에만 덮음
+          <div className="absolute inset-x-0 top-2 bottom-2 z-10 flex items-center justify-center bg-black/50 rounded">
+            <span className="text-red-500 font-bold text-base md:text-xl tracking-wide">SOLD OUT</span>
+          </div>
+        )}
       </div>
       {/* hero일 때는 버튼과 함께 표시 large일 때만 텍스트 표시, small은 overlay */}
       {isHero ? (
@@ -78,7 +86,7 @@ const MainEventCard = ({ event, theme, variant = "large" }: MainEventCardProps) 
             {event.eventName}
           </div>
           <div className={`${dateSize} mb-6 text-center text-gray-600`}>
-            {dayjs(event.eventDate).format('YYYY년 MM월 DD일 HH:mm')}
+            {formatKst(event.eventDate, 'YYYY년 MM월 DD일 HH:mm')}
           </div>
           <div className="flex gap-3">
             <Button
@@ -94,11 +102,11 @@ const MainEventCard = ({ event, theme, variant = "large" }: MainEventCardProps) 
       ) : (
         isLarge && (
           <>
-            <div className={`${titleSize} mb-2 truncate w-full text-center text-gray-800 font-semibold`}>
+            <div className={`${titleSize} mt-1 mb-1 truncate w-full text-center text-gray-800`}>
               {event.eventName}
             </div>
             <div className={`${dateSize} text-center text-gray-600`}>
-              {dayjs(event.eventDate).format('MM/DD HH:mm')}
+              {formatKst(event.eventDate, 'MM/DD HH:mm')}
             </div>
           </>
         )

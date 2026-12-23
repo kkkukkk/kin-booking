@@ -12,7 +12,7 @@ import SearchBar from '@/components/search/SearchBar';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import PaginationButtons from '@/components/pagination/PaginationButtons';
 import Select from '@/components/base/Select';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 const PaymentHistoryClient = () => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -216,7 +216,7 @@ const PaymentHistoryClient = () => {
             header: '처리일시',
             render: (transaction: PaymentTransactionWithReservationDto) => (
                 <div className="text-sm">
-                    {dayjs(transaction.operatedAt).format('YYYY-MM-DD HH:mm')}
+                    {formatKst(transaction.operatedAt, 'YYYY-MM-DD HH:mm')}
                 </div>
             ),
             width: '15%',
@@ -290,7 +290,7 @@ const PaymentHistoryClient = () => {
                         )}
                     </div>
                     <div className="text-xs text-gray-500 mt-2">
-                        {dayjs(transaction.operatedAt).format('MM/DD HH:mm')}
+                        {formatKst(transaction.operatedAt, 'MM/DD HH:mm')}
                     </div>
                 </div>
             </>
@@ -346,7 +346,7 @@ const PaymentHistoryClient = () => {
 
                 {/* 필터링된 통계 */}
                 <div className="space-y-2">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
                         <h3 className="text-sm font-medium text-gray-600">
                             현재 구간 통계
                         </h3>
@@ -415,7 +415,7 @@ const PaymentHistoryClient = () => {
             </div>
 
             {/* 테이블 상단 정보 영역 */}
-            <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+            <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
                 {/* 총 개수 */}
                 <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
                     <span className="text-sm text-gray-400">

@@ -7,6 +7,7 @@ import { Theme } from "@/types/ui/theme";
 import Input from "@/components/base/Input";
 import clsx from "clsx";
 import { isValidName } from "@/util/validators";
+import { stepHeaderPanelClass, stepHintTextClass } from "@/util/onboardingUi";
 import AnimatedTextWithIcon from "@/components/base/AnimatedTextWithIcon";
 import { BulbIcon } from "@/components/icon/BulbIcon";
 
@@ -56,12 +57,12 @@ const Name = ({
 				variants={fadeSlideLeft}
 				initial="hidden"
 				animate="visible"
-				className="p-2 rounded mt-3 mb-6 backdrop-blur-sm bg-white/10 border border-white/10 shadow-lg"
+				className={stepHeaderPanelClass(theme)}
 			>
 				<div className="mb-3">
 					<AnimatedTextWithIcon fontSize={"text-base"} text={"이름이 어떻게 되시나요?"} />
 				</div>
-				<div className={clsx(theme === "normal" ? "text-gray-600" : "text-gray-300")}>
+				<div className={stepHintTextClass(theme)}>
 					<AnimatedTextWithIcon fontSize={"text-sm"} text={"별명도 좋지만 되도록이면 이름을 입력해 주세요!"} delay={0.8} leftIcon={<BulbIcon />} />
 				</div>
 			</motion.div>

@@ -19,6 +19,8 @@ import {
 } from "@/types/dto/user";
 import { PaginationParams } from "@/util/pagination/type";
 import { useSession } from '@/hooks/useSession';
+import { useNeedsOnboarding } from '@/hooks/api/useOnboarding';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 
 // 유저 검색 hook
 export const useUsers = (params?: PaginationParams & FetchUserDto) => {
@@ -131,14 +133,35 @@ export const useUserById = (userId: string) => {
 	});
 };
 
+/** public.users 프로필이 있는 경우에만 조회 (OAuth 미가입 세션에서 406 방지) */
+export const useCurrentUser = () => {
+	const { session, isLoggedIn, loading: sessionLoading } = useSession();
+	const { needsOnboarding, isLoading: onboardingLoading, isError: onboardingError } = useNeedsOnboarding(isLoggedIn);
+	const { appUserId, isLoading: appUserIdLoading } = useAppUserId();
+	const canFetchUser = isLoggedIn && !needsOnboarding && !onboardingLoading && !onboardingError && !!appUserId;
+	const userQuery = useUserById(canFetchUser ? (appUserId ?? '') : '');
+
+	return {
+		...userQuery,
+		session,
+		appUserId,
+		needsOnboarding,
+		isLoading:
+			sessionLoading
+			|| onboardingLoading
+			|| appUserIdLoading
+			|| (canFetchUser && userQuery.isLoading),
+	};
+};
+
 // 사용자 검색 (친구 추가 등)
 export const useSearchUsers = (query: string) => {
-	const { session } = useSession();
+	const { appUserId } = useAppUserId();
 
 	return useQuery({
-		queryKey: ['users', 'search', query],
-		queryFn: () => searchUsers(query, session?.user?.id || ''),
-		enabled: query.length >= 2 && !!session?.user?.id, // 2글자 이상, 세션이 있을 때만 검색
+		queryKey: ['users', 'search', query, appUserId],
+		queryFn: () => searchUsers(query, appUserId || ''),
+		enabled: query.length >= 2 && !!appUserId,
 		staleTime: 5 * 60 * 1000, // 5분 캐시
 		retry: 1,
 		retryDelay: 1000,

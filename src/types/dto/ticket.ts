@@ -12,6 +12,12 @@ export interface TicketGroupDto {
   ticketCount: number;
   createdAt: string;
   updatedAt: string;
+  /** 양도받은 티켓 묶음 여부 (ticket.transferred_at 유무). 사용자 화면 스택과 같은 기준 */
+  isTransferred: boolean;
+  /** 묶음 안에서 가장 이른 ticket.cancel_requested_at (없으면 null). 표시용 대표값 */
+  cancelRequestedAt: string | null;
+  /** 묶음 안 티켓별 ticket.cancel_requested_at (신청 시각 없는 티켓은 null). 환불 비율은 티켓별로 계산한다 */
+  cancelRequestedAts: (string | null)[];
 }
 
 export interface FetchTicketGroupDto {
@@ -30,6 +36,8 @@ export interface TicketGroupApiResponse {
   status: string;
   createdAt: string;
   updatedAt: string;
+  transferredAt: string | null;
+  cancelRequestedAt: string | null;
   event: {
     eventName: string;
     eventDate: string;
@@ -46,6 +54,7 @@ export interface TicketWithEventDto {
   ownerId: string;
   status: TicketStatus;
   transferredAt: string | null;
+  cancelRequestedAt: string | null;
   createdAt: string;
   updatedAt: string;
   color: string;

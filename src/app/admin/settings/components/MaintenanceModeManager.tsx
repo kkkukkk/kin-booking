@@ -8,6 +8,7 @@ import useToast from '@/hooks/useToast';
 import { useSiteMaintenance, useUpdateSiteMaintenance } from '@/hooks/api/useSiteMaintenance';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 export default function MaintenanceModeManager() {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -30,7 +31,7 @@ export default function MaintenanceModeManager() {
 			});
 		} catch (error) {
 			console.error('점검 모드 저장 실패:', error);
-			showToast({ message: '점검 모드 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
+			showToast({ message: getPermissionErrorMessage(error) ?? '점검 모드 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
 		}
 	};
 

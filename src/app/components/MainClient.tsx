@@ -15,7 +15,6 @@ import { useAppSelector } from "@/redux/hooks";
 import { motion } from "framer-motion";
 import ImageSlider from "@/components/slider/ImageSlider";
 import { useLoginImages } from "@/hooks/api/useImages";
-import { ArrowDownIcon } from "@/components/icon/ArrowIcons";
 import KinAnimationSection from "@/app/components/KinAnimationSection";
 
 
@@ -52,7 +51,7 @@ const MainClient = () => {
   } = useTutorial("main-page-tutorial-seen");
 
   const params = {
-    status: [EventStatus.Ongoing, EventStatus.Pending],
+    status: [EventStatus.Ongoing, EventStatus.SoldOut, EventStatus.Pending],
     page: undefined,
     size: undefined
   };
@@ -60,6 +59,8 @@ const MainClient = () => {
 
   const openEvents = eventsData?.data.filter((event) => event.status === EventStatus.Ongoing);
   const waitingEvents = eventsData?.data.filter((event) => event.status === EventStatus.Pending);
+  // "지금 공연 중": 오픈(ongoing)과 매진(soldout) 공연 모두. 뷰 순서(event_date DESC) 유지
+  const nowShowingEvents = eventsData?.data.filter((event) => event.status === EventStatus.Ongoing || event.status === EventStatus.SoldOut);
 
   const prevIsFetching = useRef(false);
 
@@ -71,6 +72,13 @@ const MainClient = () => {
       hideSpinner();
     }
     prevIsFetching.current = isFetching;
+
+    return () => {
+      if (prevIsFetching.current) {
+        hideSpinner();
+        prevIsFetching.current = false;
+      }
+    };
   }, [isFetching, showSpinner, hideSpinner]);
 
   useEffect(() => {
@@ -217,17 +225,19 @@ const MainClient = () => {
         <motion.div
           animate={{
             y: [0, 8, 0],
-            opacity: [0.6, 1, 0.6]
+            opacity: [0.85, 1, 0.85]
           }}
           transition={{
             duration: 2,
             repeat: Infinity,
             ease: "easeInOut"
           }}
-          className="text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+          className="text-white cursor-pointer"
           onClick={handleScrollToKinSection}
         >
-          <ArrowDownIcon className="w-8 h-8" />
+          <svg className="w-8 h-8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6.66 6 L17.34 6 A2 2 0 0 1 19.02 9.08 L13.68 17.38 A2 2 0 0 1 10.32 17.38 L4.98 9.08 A2 2 0 0 1 6.66 6 Z" />
+          </svg>
         </motion.div>
       </motion.div>
 
@@ -258,7 +268,7 @@ const MainClient = () => {
       </motion.div>
 
       {/* 공연 포스터 */}
-      <MainEventSection title="지금 공연 중" events={openEvents} theme={theme} variant="large" />
+      <MainEventSection title="지금 공연 중" events={nowShowingEvents} theme={theme} variant="large" />
       <MainEventSection title="곧 만나볼 공연" events={waitingEvents} theme={theme} variant="small" />
 
       {(!openEvents || openEvents.length === 0) && (!waitingEvents || waitingEvents.length === 0) && (

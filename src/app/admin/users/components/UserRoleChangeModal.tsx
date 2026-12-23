@@ -12,9 +12,25 @@ interface UserRoleChangeModalProps {
   onRoleChange: (userId: string, newRole: UserRoleStatus) => void;
   onResendEmail: (email: string) => void;
   onClose: () => void;
+  viewerRole: UserRoleStatus;
 }
 
-const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose }: UserRoleChangeModalProps) => {
+const ROLE_OPTIONS = [
+  { value: UserRoleStatus.Master, label: UserRoleStatusKo[UserRoleStatus.Master] },
+  { value: UserRoleStatus.Manager, label: UserRoleStatusKo[UserRoleStatus.Manager] },
+  { value: UserRoleStatus.Member, label: UserRoleStatusKo[UserRoleStatus.Member] },
+  { value: UserRoleStatus.User, label: UserRoleStatusKo[UserRoleStatus.User] }
+];
+
+const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose, viewerRole }: UserRoleChangeModalProps) => {
+  const viewerIsMaster = viewerRole === UserRoleStatus.Master;
+  // 방어적 가드: MASTER/MANAGER 버튼은 호출자가 MASTER일 때만 보여준다 (MASTER가 아니면 MASTER·MANAGER 선택지 제외)
+  const roleOptions = viewerIsMaster
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter(role => role.value !== UserRoleStatus.Master && role.value !== UserRoleStatus.Manager);
+  // MASTER가 아니면 역할 변경 창 자체가 열리지 않지만, 혹시 열려도 역할 변경 UI는 숨긴다
+  const hideRoleChange = !viewerIsMaster;
+
   return (
     <Modal onClose={onClose}>
       <div className='min-w-xs max-w-sm'>
@@ -45,15 +61,11 @@ const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose
         </div>
 
         {/* 권한 설정 */}
+        {!hideRoleChange && (
         <div className="mb-4">
           <label className="block text-sm font-medium mb-2">권한 설정</label>
           <div className="grid grid-cols-2 gap-2">
-            {[
-              { value: UserRoleStatus.Master, label: UserRoleStatusKo[UserRoleStatus.Master] },
-              { value: UserRoleStatus.Manager, label: UserRoleStatusKo[UserRoleStatus.Manager] },
-              { value: UserRoleStatus.Member, label: UserRoleStatusKo[UserRoleStatus.Member] },
-              { value: UserRoleStatus.User, label: UserRoleStatusKo[UserRoleStatus.User] }
-            ].map((role) => (
+            {roleOptions.map((role) => (
               <Button
                 key={role.value}
                 theme={user.userRoles?.roles?.roleCode === role.value ? 'neon' : (theme === 'normal' ? 'normal' : 'dark')}
@@ -67,6 +79,7 @@ const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose
             ))}
           </div>
         </div>
+        )}
 
         {/* 인증 메일 재전송 버튼 (미인증 사용자만) */}
         {!user.emailVerified && (

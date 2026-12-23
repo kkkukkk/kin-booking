@@ -1,21 +1,38 @@
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import { PaymentTransaction } from '@/types/model/paymentTransaction';
+import type { UnitPriceSource } from '@/util/refundPrice';
 
 interface RefundAmountInfoProps {
     ticketCount: number;
-    ticketPrice: number;
+    /** 환불 계산에 쓰는 실제 단가 (입금액 ÷ 예매 수량) */
+    unitPrice: number;
+    unitPriceSource: UnitPriceSource;
+    /** 공연에 설정된 티켓 가격 (실제 단가와 다르면 보조 안내로만 표시) */
+    eventTicketPrice: number;
     paymentInfo: PaymentTransaction | null;
+    /** 환불 정책에 따른 금액 */
     defaultRefundAmount: number;
+    /** 입금 정보 없는 양도 묶음: 공연 티켓 가격 대체 금액으로 입력·저장 가능 */
+    isFallbackWithoutPayment: boolean;
 }
 
 const RefundAmountInfo = ({
     ticketCount,
-    ticketPrice,
+    unitPrice,
+    unitPriceSource,
+    eventTicketPrice,
     paymentInfo,
-    defaultRefundAmount
+    defaultRefundAmount,
+    isFallbackWithoutPayment
 }: RefundAmountInfoProps) => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
+
+    // 기준 금액은 실제 결제 단가 기준. 실제 단가를 알 수 없으면 공연 티켓 가격으로 대체해 보여준다
+    const hasActualUnitPrice = unitPriceSource === 'payment';
+    const baseUnitPrice = hasActualUnitPrice ? unitPrice : eventTicketPrice;
+    const baseAmount = Math.round(baseUnitPrice * ticketCount);
+    const showEventPriceNote = hasActualUnitPrice && eventTicketPrice > 0 && Math.round(unitPrice) !== eventTicketPrice;
 
     return (
         <div className={`${theme === 'neon' ? 'bg-gray-800' : theme === 'dark' ? 'bg-gray-800' : 'bg-gray-50'} rounded-lg p-4`}>
@@ -27,10 +44,15 @@ const RefundAmountInfo = ({
             <div className="mb-4">
                 <div className="flex flex-col gap-2">
                     <span className={`${theme === 'neon' ? 'text-gray-400' : theme === 'dark' ? 'text-gray-400' : 'text-gray-600'} text-xs mb-1 font-medium`}>
-                        기준 금액 (예매 시점)
+                        {hasActualUnitPrice ? '기준 금액 (실제 결제 단가 기준)' : '기준 금액 (공연 티켓 가격 기준)'}
                     </span>
                     <span className={`${theme === 'neon' ? 'text-gray-300' : theme === 'dark' ? 'text-gray-300' : 'text-gray-700'} text-lg font-bold text-right`}>
-                        {(ticketCount * ticketPrice).toLocaleString()}원
+                        {baseAmount.toLocaleString()}원
+                    </span>
+                    <span className={`${theme === 'neon' ? 'text-gray-500' : theme === 'dark' ? 'text-gray-500' : 'text-gray-500'} text-xs text-right`}>
+                        {ticketCount}장 × {Math.round(baseUnitPrice).toLocaleString()}원
+                        {showEventPriceNote && ` (공연 티켓 가격 ${eventTicketPrice.toLocaleString()}원과 다름)`}
+                        {!hasActualUnitPrice && ' · 실제 결제 단가를 알 수 없어 공연 티켓 가격으로 표시'}
                     </span>
                 </div>
             </div>
@@ -64,7 +86,9 @@ const RefundAmountInfo = ({
             {/* 입금 정보 없음 안내 */}
             {!paymentInfo && (
                 <div className={`mt-3 text-xs ${theme === 'neon' ? 'text-red-300' : theme === 'dark' ? 'text-red-300' : 'text-red-600'}`}>
-                    * 입금 정보가 없어 환불 처리가 불가능합니다.
+                    {isFallbackWithoutPayment
+                        ? `* 입금 정보가 없어 환불해야 할 금액을 확정할 수 없습니다. 공연 티켓 가격 기준 정책 금액은 ${defaultRefundAmount.toLocaleString()}원이며, 아래 입력란에 직접 입력해 저장할 수 있습니다.`
+                        : '* 입금 정보가 없어 환불 처리가 불가능합니다.'}
                 </div>
             )}
         </div>

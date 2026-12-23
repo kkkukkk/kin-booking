@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import useToast from '@/hooks/useToast';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 import {
   getTicketsByReservationId,
   getTicketsByOwnerId,
@@ -21,11 +22,13 @@ import {
 import {
   TicketGroupApiResponse,
   FetchTicketGroupDto,
-  TransferTicketsRequestDto,
-  TicketGroupDto
+  TransferTicketsRequestDto
 } from '@/types/dto/ticket';
 import { getAllTicketsForStats } from '@/api/ticket';
 import { exportTicketsToExcel } from '@/util/excelExport';
+import { formatKst } from '@/util/kstDateTime';
+import { buildTicketGroups, getTicketGroupKey } from '@/util/ticketGroup';
+
 // 티켓 엑셀 내보내기 훅
 export const useTicketExport = () => {
   const { showToast } = useToast();
@@ -39,10 +42,10 @@ export const useTicketExport = () => {
     }) => {
       const data = await getTicketsForExport(params);
       
-      // 파일명 생성 (오늘 날짜 + 시간)
-      const now = new Date();
-      const dateStr = now.toISOString().split('T')[0]; // YYYY-MM-DD
-      const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, ''); // HHMMSS
+      // 파일명 생성 (오늘 날짜 + 시간, 실행 환경 TZ와 무관하게 KST)
+      const nowIso = new Date().toISOString();
+      const dateStr = formatKst(nowIso, 'YYYY-MM-DD');
+      const timeStr = formatKst(nowIso, 'HHmmss');
       const filename = `티켓목록_${dateStr}_${timeStr}.xlsx`;
       
       // 엑셀 다운로드
@@ -110,31 +113,8 @@ export const useTicketGroupsByOwnerId = (ownerId: string) => {
     select: (data) => {
       if (!data) return [];
 
-      // 그룹핑 처리
-      const groupedTickets: { [key: string]: TicketGroupDto } = {};
-
-      data.forEach((ticket: TicketGroupApiResponse) => {
-        const groupKey = `${ticket.eventId}_${ticket.reservationId}_${ticket.ownerId}`;
-
-        if (!groupedTickets[groupKey]) {
-          groupedTickets[groupKey] = {
-            eventId: ticket.eventId,
-            reservationId: ticket.reservationId,
-            ownerId: ticket.ownerId,
-            eventName: ticket.event.eventName,
-            eventDate: ticket.event.eventDate,
-            userName: ticket.user.name,
-            status: ticket.status,
-            ticketCount: 0,
-            createdAt: ticket.createdAt,
-            updatedAt: ticket.updatedAt
-          };
-        }
-
-        groupedTickets[groupKey].ticketCount++;
-      });
-
-      return Object.values(groupedTickets);
+      // 그룹핑 처리 (상태별로 분리된 묶음)
+      return buildTicketGroups(data);
     },
     enabled: !!ownerId,
     retry: 1,
@@ -212,7 +192,7 @@ export const useTransferTicketsByReservation = () => {
     },
     onError: (error: Error) => {
       showToast({
-        message: `양도 실패: ${error.message}`,
+        message: getPermissionErrorMessage(error) ?? `양도 실패: ${error.message}`,
         iconType: 'error'
       });
     }
@@ -225,11 +205,13 @@ export const useRequestCancelAllTicketsByEvent = () => {
   const { showToast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ eventId, userId, reservationId, tickets }: {
+    mutationFn: async ({ eventId, userId, reservationId, tickets, isTransferred }: {
       eventId: string;
       userId: string;
       reservationId: string;
       tickets: Ticket[];
+      /** 양도받은 티켓 스택 여부 (스택과 같은 기준으로 취소 대상을 제한) */
+      isTransferred: boolean;
     }) => {
       // 활성 상태의 티켓만 필터링
       const activeTickets = tickets.filter(t => t.status === TicketStatus.Active);
@@ -237,7 +219,7 @@ export const useRequestCancelAllTicketsByEvent = () => {
         throw new Error('취소 신청할 수 있는 활성 티켓이 없습니다.');
       }
 
-      return requestCancelAllTicketsByEvent(eventId, userId, reservationId);
+      return requestCancelAllTicketsByEvent(eventId, userId, reservationId, isTransferred);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
@@ -283,7 +265,7 @@ export const useTicketStats = () => {
       } = {};
 
       data.forEach((ticket: TicketGroupApiResponse) => {
-        const groupKey = `${ticket.eventId}_${ticket.reservationId}_${ticket.ownerId}`;
+        const groupKey = getTicketGroupKey(ticket);
 
         if (!groupStats[groupKey]) {
           groupStats[groupKey] = {
@@ -317,7 +299,7 @@ export const useTicketStats = () => {
         totalGroups++;
         totalTickets += group.ticketCount;
 
-        // 그룹의 주요 상태 결정 (우선순위: active > cancel_requested > used > transferred > cancelled)
+        // 그룹의 주요 상태 결정 (묶음 키에 상태가 포함돼 보통 상태가 하나. 우선순위: active > cancel_requested > used > transferred > cancelled)
         let groupStatus = 'cancelled';
         if (group.statuses.includes('active')) groupStatus = 'active';
         else if (group.statuses.includes('cancel_requested')) groupStatus = 'cancel_requested';
@@ -395,31 +377,8 @@ export const useTicketGroups = (params?: FetchTicketGroupDto) => {
     select: (data) => {
       if (!data) return [];
 
-      // 그룹핑 처리
-      const groupedTickets: { [key: string]: TicketGroupDto } = {};
-
-      data.forEach((ticket: TicketGroupApiResponse) => {
-        const groupKey = `${ticket.eventId}_${ticket.reservationId}_${ticket.ownerId}`;
-
-        if (!groupedTickets[groupKey]) {
-          groupedTickets[groupKey] = {
-            eventId: ticket.eventId,
-            reservationId: ticket.reservationId,
-            ownerId: ticket.ownerId,
-            eventName: ticket.event.eventName,
-            eventDate: ticket.event.eventDate,
-            userName: ticket.user.name,
-            status: ticket.status,
-            ticketCount: 0,
-            createdAt: ticket.createdAt,
-            updatedAt: ticket.updatedAt
-          };
-        }
-
-        groupedTickets[groupKey].ticketCount++;
-      });
-
-      return Object.values(groupedTickets);
+      // 그룹핑 처리 (상태별로 분리된 묶음)
+      return buildTicketGroups(data);
     },
     retry: 1,
     retryDelay: 1000,
@@ -433,12 +392,13 @@ export const useApproveCancelRequest = () => {
   const { showToast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ eventId, reservationId, ownerId }: {
+    mutationFn: async ({ eventId, reservationId, ownerId, isTransferred }: {
       eventId: string;
       reservationId: string;
       ownerId: string;
+      isTransferred: boolean;
     }) => {
-      return approveCancelRequest(eventId, reservationId, ownerId);
+      return approveCancelRequest(eventId, reservationId, ownerId, isTransferred);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['tickets'] });

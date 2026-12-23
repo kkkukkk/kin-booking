@@ -154,4 +154,46 @@ export const getAllTransferHistoryGroups = async (
     data: result,
     totalCount: count || 0
   };
-}; 
+};
+
+/**
+ * 관리자 티켓 묶음(event_id + reservation_id + owner_id + 양도 여부 + 상태)에 양도 기록이 있는지 확인.
+ * 묶음은 transferred_at 유무로 나뉘므로 같은 종류의 티켓만 본다(되돌려 받은 티켓과 남은 티켓을 섞지 않음).
+ * 양도 시 남는 기록 두 가지를 본다.
+ *  - ticket.transferred_at: 양도 RPC/직접 양도 모두 설정하고, 되돌려 양도해도 지워지지 않음
+ *  - ticket_transfer_history: 양도마다 from/to 행이 추가됨
+ * 둘 중 하나라도 있으면 양도 이력이 있는 묶음으로 본다.
+ */
+export const hasTransferRecordForTicketGroup = async (
+  eventId: string,
+  reservationId: string,
+  ownerId: string,
+  isTransferred: boolean,
+  status?: string
+): Promise<boolean> => {
+  // 관리자 묶음은 상태별로 나뉘므로 status를 주면 그 묶음의 티켓만 본다 (같은 예매의 사용가능 티켓과 섞지 않음)
+  const statusQuery = supabase
+    .from('ticket')
+    .select('id, transferred_at')
+    .eq('event_id', eventId)
+    .eq('reservation_id', reservationId)
+    .eq('owner_id', ownerId);
+  const baseQuery = status ? statusQuery.eq('status', status) : statusQuery;
+  const { data: tickets, error } = await (isTransferred
+    ? baseQuery.not('transferred_at', 'is', null)
+    : baseQuery.is('transferred_at', null));
+
+  if (error) throw error;
+  if (!tickets || tickets.length === 0) return false;
+  if (tickets.some(ticket => ticket.transferred_at)) return true;
+
+  const { data: history, error: historyError } = await supabase
+    .from('ticket_transfer_history')
+    .select('id')
+    .in('ticket_id', tickets.map(ticket => ticket.id))
+    .limit(1);
+
+  if (historyError) throw historyError;
+  return (history?.length ?? 0) > 0;
+};
+

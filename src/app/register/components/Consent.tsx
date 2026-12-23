@@ -3,6 +3,8 @@
 import { JSX, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { consent, textContainer, textContainerItem } from "@/types/ui/motionVariants";
+import { Theme } from "@/types/ui/theme";
+import { stepHeaderPanelClass } from "@/util/onboardingUi";
 import Modal from "@/components/Modal";
 import PersonalInfo from "@/app/register/components/terms/PersonalInfo";
 import TermsOfService from "@/app/register/components/terms/TermsOfService";
@@ -17,6 +19,7 @@ interface ConsentProps {
 	onChangeTerms: (checked: boolean) => void;
 	marketingChecked: boolean;
 	onChangeMarketing: (checked: boolean) => void;
+	theme?: Theme;
 }
 
 type DetailType = 'personal' | 'terms' | 'marketing';
@@ -33,7 +36,8 @@ const Consent = ({
 	termsChecked,
 	onChangeTerms,
 	marketingChecked,
-	onChangeMarketing
+	onChangeMarketing,
+	theme,
 }: ConsentProps) => {
 	const [showDetail, setShowDetail] = useState<DetailType | null>(null);
 
@@ -76,7 +80,7 @@ const Consent = ({
 				variants={textContainer}
 				initial="hidden"
 				animate="visible"
-				className="p-2 rounded mt-3 mb-6 backdrop-blur-sm bg-white/10 border border-white/10 shadow-lg"
+				className={stepHeaderPanelClass(theme)}
 			>
 				<div className="flex flex-col space-y-1 text-sm md:text-base">
 					{messages.map((msg, idx) => (

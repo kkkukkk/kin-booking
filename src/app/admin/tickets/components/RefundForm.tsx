@@ -2,7 +2,8 @@ import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import Input from '@/components/base/Input';
 import { PaymentTransaction } from '@/types/model/paymentTransaction';
-import { ChangeEvent } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
+import { initialAmountText, parseAmountInput, sanitizeAmountInput, syncAmountText } from '@/util/amountInput';
 
 interface RefundFormProps {
     refundInfo: {
@@ -14,20 +15,34 @@ interface RefundFormProps {
     };
     onRefundInfoChange: (field: string, value: string | number) => void;
     paymentInfo: PaymentTransaction | null;
+    /** 입력·저장 가능 여부: 입금 정보가 있거나, 입금 정보 없는 양도 묶음(공연 티켓 가격 대체 금액) */
+    canInputRefund: boolean;
     defaultRefundAmount: number;
     isRefundable: boolean;
+    /** 취소 신청 시각이 없어 환불 비율을 계산하지 못한 경우 */
+    refundRateUnknown?: boolean;
 }
 
 const RefundForm = ({
     refundInfo,
     onRefundInfoChange,
     paymentInfo,
+    canInputRefund,
     defaultRefundAmount,
-    isRefundable
+    isRefundable,
+    refundRateUnknown = false
 }: RefundFormProps) => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
 
-    if (!paymentInfo) {
+    // 환불 금액 칸에 보이는 문자열. 빈 칸은 저장값 0과 같지만, 사용자가 직접 입력한 0은 '0'으로 보여준다.
+    const [amountText, setAmountText] = useState(() => initialAmountText(refundInfo.refundAmount));
+
+    // 기본값 재계산 등으로 바깥 금액이 바뀌면 표시를 맞춘다 (입력한 '0'은 유지)
+    useEffect(() => {
+        setAmountText(prev => syncAmountText(prev, refundInfo.refundAmount));
+    }, [refundInfo.refundAmount]);
+
+    if (!canInputRefund) {
         return (
             <div className={`${theme === 'neon' ? 'bg-red-950/20' : theme === 'dark' ? 'bg-red-950/20' : 'bg-red-50'} border ${theme === 'neon' ? 'border-red-400/50' : theme === 'dark' ? 'border-red-400/50' : 'border-red-200'} rounded-lg p-4`}>
                 <h3 className={`font-semibold text-sm ${theme === 'neon' ? 'text-red-300' : theme === 'dark' ? 'text-red-300' : 'text-red-700'} mb-2`}>입금 정보 없음</h3>
@@ -94,10 +109,12 @@ const RefundForm = ({
                     </label>
                     <Input
                         type="text"
-                        value={refundInfo.refundAmount === 0 ? '' : refundInfo.refundAmount.toString()}
+                        value={amountText}
                         onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                            const value = e.target.value.replace(/[^0-9]/g, '');
-                            onRefundInfoChange('refundAmount', value ? Number(value) : 0);
+                            const value = sanitizeAmountInput(e.target.value);
+                            setAmountText(value);
+                            // 빈 칸은 기존처럼 0으로 본다
+                            onRefundInfoChange('refundAmount', parseAmountInput(value));
                         }}
                         onBlur={(e: ChangeEvent<HTMLInputElement>) => {
                             // 포커스를 잃었을 때 빈 값이면 0으로 설정
@@ -108,9 +125,16 @@ const RefundForm = ({
                         placeholder={`환불 정책에 따른 금액: ${defaultRefundAmount.toLocaleString()}원`}
                         className="w-full"
                     />
+                    {!paymentInfo && (
+                        <div className={`mt-1 text-xs ${theme === 'neon' ? 'text-amber-300' : theme === 'dark' ? 'text-amber-300' : 'text-amber-600'}`}>
+                            * 입금 정보가 없어 금액을 자동으로 채우지 않았습니다. placeholder의 정책 금액(공연 티켓 가격 기준)을 참고해 직접 입력해주세요.
+                        </div>
+                    )}
                     {!isRefundable && (
                         <div className={`mt-1 text-xs ${theme === 'neon' ? 'text-amber-300' : theme === 'dark' ? 'text-amber-300' : 'text-amber-600'}`}>
-                            * 정책상 환불 기간이 지났습니다.
+                            {refundRateUnknown
+                                ? '* 취소 신청 시각이 없어 환불 비율을 계산하지 못했습니다. 금액을 직접 입력해주세요.'
+                                : '* 정책상 환불 기간이 지났습니다.'}
                         </div>
                     )}
                 </div>

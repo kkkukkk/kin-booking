@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useReservations, useApproveReservation, useRejectReservation } from '@/hooks/api/useReservations';
+import { useReservations, useRejectReservation } from '@/hooks/api/useReservations';
+import { ConfirmReservationResult } from '@/util/confirmReservation';
 import SearchBar from '@/components/search/SearchBar';
 import Button from '@/components/base/Button';
 import DataTable, { Column } from '@/components/base/DataTable';
@@ -11,7 +12,6 @@ import { RootState } from '@/redux/store';
 import useToast from '@/hooks/useToast';
 import { useAlert } from '@/providers/AlertProvider';
 import { useSpinner } from '@/hooks/useSpinner';
-import dayjs from 'dayjs';
 import { ReservationStatus } from '@/types/model/reservation';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { Reservation } from '@/types/model/reservation';
@@ -19,6 +19,8 @@ import { ReservationWithEventDto } from '@/types/dto/reservation';
 import PaginationButtons from '@/components/pagination/PaginationButtons';
 import Select from '@/components/base/Select';
 import PaymentInfoModal from './PaymentInfoModal';
+import { getPermissionErrorMessage } from '@/util/permissionError';
+import { formatKst } from '@/util/kstDateTime';
 
 const ReservationsClient = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -60,8 +62,7 @@ const ReservationsClient = () => {
     sortDirection: sortConfig.direction,
   });
 
-  // 예매 승인/취소 뮤테이션
-  const approveMutation = useApproveReservation();
+  // 예매 취소 뮤테이션
   const rejectMutation = useRejectReservation();
 
   // 입금 정보 모달 상태
@@ -111,23 +112,18 @@ const ReservationsClient = () => {
     });
   };
 
-  const handlePaymentSuccess = async () => {
-    if (!paymentModalState.reservation) return;
-
-    // 예매 상태를 확정으로 변경
-    showSpinner();
-    approveMutation.mutate(paymentModalState.reservation.id, {
-      onSuccess: () => {
-        hideSpinner();
-        showToast({ message: '예매가 확정되었습니다.', iconType: 'success', autoCloseTime: 3000 });
-        refetch();
-        handlePaymentModalClose();
-      },
-      onError: (error) => {
-        hideSpinner();
-        showToast({ message: `예매 확정에 실패했습니다: ${error.message}`, iconType: 'error'});
-      },
-    });
+  // 모달에서 입금 저장 + 확정(RPC 한 번)이 성공한 뒤 호출된다. 실패는 모달이 처리하고 모달을 열어 둔다.
+  const handlePaymentSuccess = (result: ConfirmReservationResult) => {
+    showToast({ message: '예매가 확정되었습니다.', iconType: 'success', autoCloseTime: 3000 });
+    if (result.paymentReused) {
+      showToast({
+        message: '이 예매에 이미 저장된 입금 정보가 있어 기존 입금 기록을 사용했습니다. 이번에 입력한 금액·입금자명은 반영되지 않았으니 입/출금 이력에서 확인해주세요.',
+        iconType: 'info',
+        autoCloseTime: 6000,
+      });
+    }
+    refetch();
+    handlePaymentModalClose();
   };
 
   // 예매 확정
@@ -165,7 +161,7 @@ const ReservationsClient = () => {
         },
         onError: (error) => {
           hideSpinner();
-          showToast({ message: `예매 취소에 실패했습니다: ${error.message}`, iconType: 'error' });
+          showToast({ message: getPermissionErrorMessage(error) ?? `예매 취소에 실패했습니다: ${error.message}`, iconType: 'error' });
         },
       });
     }
@@ -212,7 +208,7 @@ const ReservationsClient = () => {
     {
       key: 'reservedAt',
       header: '예매일',
-      render: (reservation: Reservation) => dayjs(reservation.reservedAt).format('YYYY-MM-DD HH:mm'),
+      render: (reservation: Reservation) => formatKst(reservation.reservedAt, 'YYYY-MM-DD HH:mm'),
       sortable: true,
       width: '18%',
     },
@@ -236,7 +232,6 @@ const ReservationsClient = () => {
                 fontSize="text-xs"
                 reverse={theme === 'normal'}
                 onClick={() => handleConfirm(reservation)}
-                disabled={approveMutation.isPending}
               >
                 확정
               </Button>
@@ -270,7 +265,7 @@ const ReservationsClient = () => {
     secondRow: (
       <>
         <span className="truncate">{reservation.events?.eventName || '알 수 없음'}</span>
-        <span>{dayjs(reservation.reservedAt).format('YYYY-MM-DD HH:mm')}</span>
+        <span>{formatKst(reservation.reservedAt, 'YYYY-MM-DD HH:mm')}</span>
       </>
     ),
     actionButton: (
@@ -283,7 +278,6 @@ const ReservationsClient = () => {
               fontSize="text-xs"
               reverse={theme === 'normal'}
               onClick={() => handleConfirm(reservation)}
-              disabled={approveMutation.isPending}
             >
               확정
             </Button>
@@ -347,7 +341,7 @@ const ReservationsClient = () => {
       </div>
 
       {/* 테이블 상단 정보 영역 */}
-      <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+      <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
         {/* 총 개수 */}
         <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
           <span className="text-sm text-gray-400">

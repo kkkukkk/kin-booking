@@ -6,6 +6,7 @@ import ThemeDiv from '@/components/base/ThemeDiv';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAdminSidebar } from '@/providers/AdminSidebarProvider';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
 
 
 interface AdminSidebarProps {
@@ -18,11 +19,12 @@ const SIDEBAR_WIDTH = 240; // px
 const AdminSidebar = ({ variant = 'sidebar', onClose }: AdminSidebarProps) => {
   const pathname = usePathname();
   const { open } = useAdminSidebar();
+  const { isLoading: authLoading, canAccessAdminPath } = useAdminAuth();
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   const isSidebar = variant === 'sidebar';
 
-  const menuGroups = React.useMemo<Array<{
+  const allMenuGroups = React.useMemo<Array<{
     id: string;
     label: string;
     href?: string;
@@ -76,6 +78,22 @@ const AdminSidebar = ({ variant = 'sidebar', onClose }: AdminSidebarProps) => {
       ]
     }
   ], []);
+
+  // 역할에 따라 접근 불가 메뉴 숨김(규칙은 util/adminPageAccess.ts 표). 항목이 모두 빠진 그룹은 헤더도 숨김.
+  // 역할 로딩 중에는 아무것도 보이지 않게 해 막힌 메뉴가 깜빡이지 않도록 함
+  const menuGroups = React.useMemo(() => {
+    if (authLoading) return [];
+    return allMenuGroups
+      .map(group => ({
+        ...group,
+        items: group.items.filter(item => canAccessAdminPath(item.href)),
+      }))
+      .filter(group =>
+        group.items.length === 0
+          ? !!group.href && canAccessAdminPath(group.href) // 대시보드처럼 직접 링크 그룹
+          : true
+      );
+  }, [allMenuGroups, authLoading, canAccessAdminPath]);
 
   // 현재 경로에 해당하는 그룹 자동 펼치기
   useEffect(() => {

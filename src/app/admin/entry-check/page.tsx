@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import dayjs from 'dayjs';
 
 import Button from '@/components/base/Button';
 import { useSession } from '@/hooks/useSession';
@@ -18,6 +17,8 @@ import { useEntrySession, useUpdateEntrySessionStatus } from '@/hooks/api/useEnt
 import { useUpdateTicketStatusByReservation } from '@/hooks/api/useTickets';
 import { TicketStatus } from '@/types/model/ticket';
 import { EntrySessionStatus } from '@/types/model/entry';
+import { getPermissionErrorMessage } from '@/util/permissionError';
+import { formatKst } from '@/util/kstDateTime';
 
 const EntryCheckPage = () => {
   const searchParams = useSearchParams();
@@ -97,18 +98,18 @@ const EntryCheckPage = () => {
                 autoCloseTime: 3000,
               });
             },
-            onError: () => {
+            onError: (error) => {
               showToast({
-                message: '티켓은 업데이트되었지만 세션 상태 업데이트에 실패했습니다.',
+                message: getPermissionErrorMessage(error) ?? '티켓은 업데이트되었지만 세션 상태 업데이트에 실패했습니다.',
                 iconType: 'warning',
                 autoCloseTime: 3000,
               });
             }
           });
         },
-        onError: () => {
+        onError: (error) => {
           showToast({
-            message: '입장확정에 실패했습니다. 다시 시도해주세요.',
+            message: getPermissionErrorMessage(error) ?? '입장확정에 실패했습니다. 다시 시도해주세요.',
             iconType: 'error',
             autoCloseTime: 3000,
           });
@@ -147,7 +148,7 @@ const EntryCheckPage = () => {
       { 
         label: '공연일', 
         value: entrySession.events?.eventDate ? 
-          dayjs(entrySession.events.eventDate).format('YYYY년 MM월 DD일') : 'N/A',
+          formatKst(entrySession.events.eventDate, 'YYYY년 MM월 DD일') : 'N/A',
         className: 'text-sm'
       },
       { label: '티켓 소유자', value: entrySession.reservations?.ticketHolder || 'N/A' },
@@ -164,7 +165,7 @@ const EntryCheckPage = () => {
       },
       ...(entrySession.createdAt ? [{
         label: '생성 시간',
-        value: dayjs(entrySession.createdAt).format('YYYY년 MM월 DD일 HH:mm'),
+        value: formatKst(entrySession.createdAt, 'YYYY년 MM월 DD일 HH:mm'),
         className: 'text-sm'
       }] : [])
     ];

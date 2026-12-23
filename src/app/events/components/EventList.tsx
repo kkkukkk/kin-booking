@@ -53,6 +53,13 @@ const EventList = ({ className, keyword, status, from, to }: EventListProps) => 
 			hideSpinner();
 		}
 		prevIsFetching.current = isFetching;
+
+		return () => {
+			if (prevIsFetching.current) {
+				hideSpinner();
+				prevIsFetching.current = false;
+			}
+		};
 	}, [isFetching, showSpinner, hideSpinner]);
 
 	// 검색 조건이 변경되면 첫 페이지로 리셋

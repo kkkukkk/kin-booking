@@ -6,11 +6,11 @@ import { EventWithCurrentStatus } from "@/types/dto/events";
 import Counter from "@/components/base/Counter";
 import Input from "@/components/base/Input";
 import ThemeDiv from "@/components/base/ThemeDiv";
-import dayjs from "dayjs";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import clsx from "clsx";
 import ReservationSeatInfo from '@/app/events/[eventId]/components/ReservationSeatInfo';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ConfirmStepProps {
 	event: EventWithCurrentStatus,
@@ -79,7 +79,7 @@ const ConfirmStep = ({
 						<div className="flex justify-between">
 							<span className="opacity-70">날짜</span>
 							<span className="font-medium">
-								{dayjs(event.eventDate).format('YYYY년 MM월 DD일 (ddd) HH:mm')}
+								{formatKst(event.eventDate, 'YYYY년 MM월 DD일 (ddd) HH:mm')}
 							</span>
 						</div>
 						<div className="flex justify-between">

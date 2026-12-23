@@ -62,7 +62,7 @@ const UserStatsSection = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <motion.h2 
         className={`text-lg font-semibold`}
         initial={{ opacity: 0, x: -20 }}
@@ -72,7 +72,7 @@ const UserStatsSection = ({
         사용자 현황
       </motion.h2>
       
-      <div className="space-y-4">
+      <div className="flex-1 flex flex-col gap-4 lg:justify-between">
         {/* 상단: 전체/활성/비활성/활동 사용자 수 */}
         <div className="grid grid-cols-2 gap-4">
           <motion.div
@@ -183,12 +183,12 @@ export const UserStatsSectionSkeleton = ({
   getMediumTextColor: () => string;
 }) => {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col h-full space-y-4">
       <h2 className={`text-lg font-semibold ${getMediumTextColor()}`}>
         사용자 현황
       </h2>
       
-      <div className="space-y-4">
+      <div className="flex-1 flex flex-col gap-4 lg:justify-between">
         {/* 상단: 전체/활성/비활성/활동 사용자 수 */}
         <div className="grid grid-cols-2 gap-4">
           <ThemeDiv className="p-4 rounded-lg text-center" isChildren>

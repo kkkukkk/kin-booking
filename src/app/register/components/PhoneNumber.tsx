@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { fadeSlideLeft } from "@/types/ui/motionVariants";
 import { Theme } from "@/types/ui/theme";
 import { isValidPhoneNumber } from "@/util/validators";
+import { stepHeaderPanelClass, stepHintTextClass } from "@/util/onboardingUi";
 import { ThumbUpIcon } from "@/components/icon/ThumbUpIcon";
 import Input from "@/components/base/Input";
 import clsx from "clsx";
@@ -14,6 +15,9 @@ import useToast from "@/hooks/useToast";
 import AnimatedTextWithIcon from "@/components/base/AnimatedTextWithIcon";
 import { PhoneIcon } from "@/components/icon/PhoneIcon";
 import { BulbIcon } from "@/components/icon/BulbIcon";
+
+const DEFAULT_DESCRIPTION =
+	'예매 확인·연락·알림을 위해 휴대폰 번호가 필요해요. 숫자만 입력해도 괜찮아요!';
 
 interface PhoneNumberProps {
 	key: string;
@@ -24,6 +28,8 @@ interface PhoneNumberProps {
 	isDuplicatePhone: boolean | null;
 	onDuplicateCheck: (isDuplicatePhone: boolean | null) => void;
 	theme?: Theme,
+	/** 입력 이유 안내. 미지정 시 연락/알림용 기본 문구 */
+	description?: string,
 }
 
 const PhoneNumber = ({
@@ -33,7 +39,8 @@ const PhoneNumber = ({
 	onValidChange,
 	isDuplicatePhone,
 	onDuplicateCheck,
-	theme
+	theme,
+	description = DEFAULT_DESCRIPTION,
 }: PhoneNumberProps,) => {
 	const { showToast } = useToast();
 	const [touched, setTouched] = useState(false);
@@ -122,13 +129,13 @@ const PhoneNumber = ({
 				variants={fadeSlideLeft}
 				initial="hidden"
 				animate="visible"
-				className="p-2 rounded mt-3 mb-6 backdrop-blur-sm bg-white/10 border border-white/10 shadow-lg"
+				className={stepHeaderPanelClass(theme)}
 			>
 				<div className="mb-3">
 					<AnimatedTextWithIcon fontSize={"text-base"} text={"핸드폰 번호를 입력해주세요!"} leftIcon={<PhoneIcon />} />
 				</div>
-				<div className="text-sm text-gray-600">
-					<AnimatedTextWithIcon fontSize={"text-sm"} text={"숫자만 입력해도 괜찮아요!"} delay={0.8} leftIcon={<BulbIcon />} />
+				<div className={stepHintTextClass(theme)}>
+					<AnimatedTextWithIcon fontSize={"text-sm"} text={description} delay={0.8} leftIcon={<BulbIcon />} />
 				</div>
 			</motion.div>
 

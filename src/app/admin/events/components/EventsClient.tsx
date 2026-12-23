@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useEvents, useCompleteEvent } from '@/hooks/api/useEvents';
+import { useEvents, useCompleteEvent, useEventSeatInfo, useUpdateEvent } from '@/hooks/api/useEvents';
+import { EventSeatInfo, getRemainingSeats, hasReopenedSeats, canOpenSpareSeats } from '@/util/seatAvailability';
 import useDebounce from '@/hooks/useDebounce';
 import { EventStatus, EventStatusKo, Events } from '@/types/model/events';
 import { useAppSelector } from '@/redux/hooks';
@@ -15,10 +16,11 @@ import DataTable from '@/components/base/DataTable';
 import PaginationButtons from '@/components/pagination/PaginationButtons';
 import Select from '@/components/base/Select';
 import { StatusBadge } from '@/components/status/StatusBadge';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 import { useAlert } from '@/providers/AlertProvider';
 import useToast from '@/hooks/useToast';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 const EventsClient = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -26,6 +28,7 @@ const EventsClient = () => {
   const { showToast } = useToast();
   const router = useRouter();
   const { mutate: completeEventMutate } = useCompleteEvent();
+  const { mutate: updateEventMutate, isPending: isOpeningSpareSeats } = useUpdateEvent();
   const { canManageEvents } = useAdminAuth();
   
   // 검색/필터 상태 타입 정의
@@ -77,6 +80,35 @@ const EventsClient = () => {
   });
 
   const events = React.useMemo(() => eventsResponse?.data || [], [eventsResponse?.data]);
+
+  // 좌석 현황 (event_with_reservation_view에서 현재 페이지 공연만 따로 읽어 합침)
+  const eventIds = React.useMemo(() => events.map(event => event.id), [events]);
+  const { data: seatInfoList } = useEventSeatInfo(eventIds);
+  const seatInfoById = React.useMemo(() => {
+    const map = new Map<string, EventSeatInfo>();
+    (seatInfoList ?? []).forEach(seat => map.set(seat.eventId, seat));
+    return map;
+  }, [seatInfoList]);
+
+  const renderSeatStatus = (event: Events) => {
+    const seat = seatInfoById.get(event.id);
+    if (!seat) return <div className="text-sm">-</div>;
+    const remaining = getRemainingSeats(seat);
+    return (
+      <div className="text-sm">
+        <div className="font-medium whitespace-nowrap">{seat.reservedQuantity} / {seat.seatCapacity}</div>
+        <div className="text-xs opacity-70 whitespace-nowrap">남은 {remaining}석</div>
+        {hasReopenedSeats(event.status, remaining) && (
+          <div className="text-xs font-semibold whitespace-nowrap">여유 {remaining}석</div>
+        )}
+      </div>
+    );
+  };
+
+  const canOpenSpare = (event: Events) => {
+    const seat = seatInfoById.get(event.id);
+    return canOpenSpareSeats(event.status, seat ? getRemainingSeats(seat) : null, canManageEvents);
+  };
   const totalCount = eventsResponse?.totalCount || 0;
   const totalPages = Math.ceil(totalCount / pageSize);
 
@@ -156,7 +188,40 @@ const EventsClient = () => {
         },
         onError: (error) => {
           showToast({
-            message: `공연 종료 중 오류가 발생했습니다: ${error.message}`,
+            message: getPermissionErrorMessage(error) ?? `공연 종료 중 오류가 발생했습니다: ${error.message}`,
+            iconType: 'error',
+            autoCloseTime: 3000,
+          });
+        },
+      });
+    }
+  };
+
+  // 여유분 오픈: 매진 공연을 다시 오픈(ongoing)으로 변경 (상태만 수정)
+  const handleOpenSpareSeats = async (e: React.MouseEvent, eventData: Events) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!canManageEvents) return;
+
+    const confirmed = await showAlert({
+      title: '여유분 오픈 확인',
+      message: `"${eventData.eventName}" 공연을 다시 오픈하시겠습니까?\n\n• 공연 상태가 '오픈'으로 변경됩니다`,
+      type: 'confirm'
+    });
+
+    if (confirmed) {
+      updateEventMutate({ id: eventData.id, event: { status: EventStatus.Ongoing } }, {
+        onSuccess: () => {
+          showToast({
+            message: `"${eventData.eventName}" 공연이 다시 오픈되었습니다.`,
+            iconType: 'success',
+            autoCloseTime: 3000,
+          });
+          refetch();
+        },
+        onError: (error) => {
+          showToast({
+            message: getPermissionErrorMessage(error) ?? `여유분 오픈 중 오류가 발생했습니다: ${error.message}`,
             iconType: 'error',
             autoCloseTime: 3000,
           });
@@ -190,8 +255,8 @@ const EventsClient = () => {
       header: '공연일',
       render: (event: Events) => (
         <div className="text-sm">
-          <div className="font-medium">{dayjs(event.eventDate).format('YYYY-MM-DD')}</div>
-          <div className="text-xs text-gray-500">{dayjs(event.eventDate).format('HH:mm')}</div>
+          <div className="font-medium">{formatKst(event.eventDate, 'YYYY-MM-DD')}</div>
+          <div className="text-xs text-gray-500">{formatKst(event.eventDate, 'HH:mm')}</div>
         </div>
       ),
       width: '12%',
@@ -221,11 +286,17 @@ const EventsClient = () => {
       header: '생성일',
       render: (event: Events) => (
         <div className="text-sm">
-          {dayjs(event.createdAt).format('YYYY-MM-DD')}
+          {formatKst(event.createdAt, 'YYYY-MM-DD')}
         </div>
       ),
       width: '12%',
       sortable: true,
+    },
+    {
+      key: 'seats',
+      header: '좌석',
+      render: (event: Events) => renderSeatStatus(event),
+      width: '10%',
     },
     {
       key: 'status',
@@ -258,6 +329,18 @@ const EventsClient = () => {
               공연종료
             </Button>
           )}
+          {canOpenSpare(event) && (
+            <Button
+              theme={theme}
+              onClick={(e) => handleOpenSpareSeats(e, event)}
+              disabled={isOpeningSpareSeats}
+              padding="px-2 py-1"
+              fontSize='text-xs'
+              className="font-semibold whitespace-nowrap"
+            >
+              여유분 오픈
+            </Button>
+          )}
         </div>
       ),
       width: '10%',
@@ -287,7 +370,7 @@ const EventsClient = () => {
         <div className="w-full flex flex-col gap-1 text-sm">
           <div className="flex justify-between">
             <span>공연일</span>
-            <span>{dayjs(event.eventDate).format('MM/DD HH:mm')}</span>
+            <span>{formatKst(event.eventDate, 'MM/DD HH:mm')}</span>
           </div>
           <div className="flex justify-between">
             <span>티켓 가격</span>
@@ -297,9 +380,25 @@ const EventsClient = () => {
             <span>장소</span>
             <span className="truncate">{event.location || '장소 미정'}</span>
           </div>
+          <div className="flex justify-between">
+            <span>좌석</span>
+            <span className="text-right">{renderSeatStatus(event)}</span>
+          </div>
         </div>
       </>
     ),
+    actionButton: canOpenSpare(event) ? (
+      <Button
+        theme={theme}
+        onClick={(e) => handleOpenSpareSeats(e, event)}
+        disabled={isOpeningSpareSeats}
+        padding="px-2 py-1"
+        fontSize='text-xs'
+        className="font-semibold whitespace-nowrap"
+      >
+        여유분 오픈
+      </Button>
+    ) : undefined,
   });
 
   // 로딩 상태는 DataTable의 오버레이로 처리 (전체 화면 스피너 제거)
@@ -359,7 +458,7 @@ const EventsClient = () => {
       </div>
 
       {/* 테이블 상단 정보 영역 */}
-      <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+      <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
         {/* 총 개수 */}
         <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
           <span className="text-sm text-gray-400">

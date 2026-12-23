@@ -3,7 +3,9 @@
 import { useEffect, useState, useRef } from "react";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
-import { useLogin } from "@/hooks/api/useAuth";
+// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+// import { useGoogleLogin, useKakaoLogin, useLogin } from "@/hooks/api/useAuth";
+import { useKakaoLogin, useLogin } from "@/hooks/api/useAuth";
 import { useLoginImages } from "@/hooks/api/useImages";
 import { useSpinner } from "@/hooks/useSpinner";
 import { useRouter } from "next/navigation";
@@ -16,6 +18,10 @@ import ImageSlider from "@/components/slider/ImageSlider";
 import Skeleton from "@/components/base/Skeleton";
 import Link from "next/link";
 import { useSession } from "@/hooks/useSession";
+import { resolvePostLoginPath } from "@/api/onboarding";
+import { KakaoIcon } from "@/components/icon/KakaoIcon";
+// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+// import { GoogleIcon } from "@/components/icon/GoogleIcon";
 import clsx from "clsx";
 
 const LoginClient = () => {
@@ -24,11 +30,17 @@ const LoginClient = () => {
 	const [email, setEmail] = useState('')
 	const [password, setPassword] = useState('')
 	const { mutate: login, isPending: loginPending } = useLogin();
+	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
+	// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+	// const { mutate: googleLogin, isPending: googleLoginPending } = useGoogleLogin();
 	const { showToast } = useToast();
 	const { showSpinner, hideSpinner } = useSpinner();
 	const { data: images = [], isPending: imagePending } = useLoginImages();
 	const { session, loading } = useSession();
-	const prevLoginPending = useRef(false);
+	// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+	// const authPending = loginPending || kakaoLoginPending || googleLoginPending;
+	const authPending = loginPending || kakaoLoginPending;
+	const prevAuthPending = useRef(false);
 
 	useEffect(() => {
 		if (typeof window !== 'undefined') {
@@ -42,38 +54,96 @@ const LoginClient = () => {
 		}
 	};
 
+	const [redirecting, setRedirecting] = useState(false);
+	const resolvedSessionKeyRef = useRef<string | null>(null);
+
 	const handleLogin = async () => {
 		if (!email) {
 			showToast({ iconType: "warning", message: "이메일을 입력해주세요", autoCloseTime: 3000, });
 		} else if (!password) {
 			showToast({ iconType: "warning", message: "비밀번호를 입력해주세요", autoCloseTime: 3000, });
 		} else {
+			resolvedSessionKeyRef.current = null;
 			await login({ email, password });
 		}
 	}
 
 	useEffect(() => {
-		if (!prevLoginPending.current && loginPending) {
+		if (!prevAuthPending.current && authPending) {
 			showSpinner();
 		}
-		if (prevLoginPending.current && !loginPending) {
+		if (prevAuthPending.current && !authPending) {
 			hideSpinner();
 		}
-		prevLoginPending.current = loginPending;
-	}, [loginPending, showSpinner, hideSpinner]);
+		prevAuthPending.current = authPending;
+	}, [authPending, showSpinner, hideSpinner]);
+
+	const sessionRef = useRef(session);
+	sessionRef.current = session;
+	const sessionKey = session ? session.access_token || session.user.id : null;
 
 	useEffect(() => {
-		if (!loading && session) {
-			const isEmailVerified = !!session.user.email_confirmed_at;
-			if (isEmailVerified) {
-				router.replace("/");
-			}
+		if (loading) return;
+		if (!sessionKey) {
+			resolvedSessionKeyRef.current = null;
+			return;
 		}
-	}, [loading, session, router]);
 
-	if (loading || (session && session.user.email_confirmed_at)) {
+		if (resolvedSessionKeyRef.current === sessionKey) return;
+		const currentSession = sessionRef.current;
+		if (!currentSession) return;
+		resolvedSessionKeyRef.current = sessionKey;
+
+		// settled: 요청이 성공/실패로 끝났으면 true. cleanup으로 취소만 된 경우 false로 남아 가드를 되돌린다.
+		let cancelled = false;
+		let settled = false;
+		setRedirecting(true);
+
+		resolvePostLoginPath(currentSession)
+			.then((path) => {
+				if (cancelled) return;
+				settled = true;
+				router.replace(path);
+			})
+			.catch((error) => {
+				if (cancelled) return;
+				settled = true;
+				setRedirecting(false);
+				const message = error instanceof Error ? error.message : '';
+				showToast({
+					iconType: 'error',
+					message:
+						message === 'Account is not active'
+							? '비활성화된 계정이에요. 관리자에게 문의해주세요.'
+							: '로그인 후 상태를 확인하는 중 오류가 발생했어요. 다시 시도해주세요.',
+					autoCloseTime: 4000,
+				});
+			});
+
+		return () => {
+			cancelled = true;
+			// Strict Mode 재마운트 등으로 결과가 반영되기 전에 정리되면 가드와 redirecting을 되돌려 빈 화면에 멈추지 않게 한다.
+			// 실제 실패로 끝난 경우(settled)는 가드를 유지해 무한 RPC 루프를 막는다.
+			if (!settled && resolvedSessionKeyRef.current === sessionKey) {
+				resolvedSessionKeyRef.current = null;
+				setRedirecting(false);
+			}
+		};
+	}, [loading, sessionKey, router, showToast]);
+
+	if (loading || redirecting) {
 		return null;
 	}
+
+	const divider = (label: string) => (
+		<div className="flex items-center gap-3 my-2">
+			<div className={clsx('flex-1 h-px', theme === 'normal' ? 'bg-gray-300' : 'bg-gray-600')} />
+			<span className={clsx('text-xs shrink-0', theme === 'normal' ? 'text-gray-500' : 'text-gray-400')}>{label}</span>
+			<div className={clsx('flex-1 h-px', theme === 'normal' ? 'bg-gray-300' : 'bg-gray-600')} />
+		</div>
+	);
+
+	const mutedText = theme === 'normal' ? 'text-gray-500' : 'text-gray-400';
 
 	return (
 		<div className={"flex flex-col md:flex-row gap-8 md:gap-16 h-full"}>
@@ -90,30 +160,69 @@ const LoginClient = () => {
 						/>
 				}
 			</div>
-			<div className={"flex flex-col md:w-1/3 h-full gap-8 mt-2 md:gap-16 md:mt-6"}>
-				<div className={"flex justify-center items-center flex-grow-[2]"}>
-					<Logo width={400} priority={true}/>
+			<div className={"flex flex-col md:w-1/3 h-full gap-4 mt-2 md:gap-6 md:mt-4"}>
+				<div className={"flex justify-center items-center flex-shrink-0 py-1 md:py-2"}>
+					<Logo width={280} priority={true} className="max-w-[min(280px,70vw)]" />
 				</div>
-				<div className={"flex flex-col gap-2 flex-grow-[3.5]"}>
-					<Input 
-						placeholder="이메일" 
-						name={"email"} 
-						fontSize={"text-base"} 
+				<div className={"flex flex-col gap-2 flex-1 min-h-0 justify-center"}>
+					<button
+						type="button"
+						onClick={() => {
+							resolvedSessionKeyRef.current = null;
+							kakaoLogin();
+						}}
+						disabled={authPending}
+						className={clsx(
+							'w-full rounded-md py-2.5 text-base font-semibold transition-opacity',
+							'flex items-center justify-center gap-2',
+							'bg-[#FEE500] text-[#191919] hover:opacity-90',
+							authPending && 'opacity-60 cursor-not-allowed',
+						)}
+					>
+						<KakaoIcon className="w-5 h-5 shrink-0" />
+						카카오로 시작하기
+					</button>
+
+					{/* TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제) */}
+					{/*
+					<button
+						type="button"
+						onClick={() => googleLogin()}
+						disabled={authPending}
+						className={clsx(
+							'w-full rounded-md py-2.5 text-base font-semibold transition-opacity border',
+							'flex items-center justify-center gap-2',
+							'bg-white text-[#191919] hover:opacity-90',
+							theme === 'normal' ? 'border-gray-300' : 'border-gray-600',
+							authPending && 'opacity-60 cursor-not-allowed',
+						)}
+					>
+						<GoogleIcon className="w-5 h-5 shrink-0" />
+						구글로 시작하기
+					</button>
+					*/}
+
+					{divider('기존 회원')}
+
+					<Input
+						placeholder="이메일"
+						name={"email"}
+						fontSize={"text-base"}
 						theme={theme}
-						className={"input-base"} 
-						value={email} 
-						onChange={(e) => setEmail(e.target.value)} 
-						onKeyDown={handleKeyPress} 
+						className={"input-base"}
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+						onKeyDown={handleKeyPress}
 					/>
-					<InputWithPasswordToggle 
-						placeholder="비밀번호" 
-						name={"password"} 
-						fontSize={"text-base"} 
-						theme={theme} 
-						className={"input-base"} 
-						value={password} 
-						onChange={(e) => setPassword(e.target.value)} 
-						onKeyDown={handleKeyPress} 
+					<InputWithPasswordToggle
+						placeholder="비밀번호"
+						name={"password"}
+						fontSize={"text-base"}
+						theme={theme}
+						className={"input-base"}
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+						onKeyDown={handleKeyPress}
 					/>
 					<Button
 						type="button"
@@ -124,33 +233,23 @@ const LoginClient = () => {
 						reverse={theme === "normal"}
 						light={theme === "dark"}
 						className="font-semibold"
+						disabled={authPending}
 					>
-						{"로그인"}
+						이메일로 로그인
 					</Button>
-					<Button
-						type="button"
-						theme={theme === "normal" ? "dark" : theme}
-						padding={"py-1"}
-						fontSize={"text-base"}
-						onClick={() => router.push('/register')}
-						reverse={theme === "normal"}
-						light={theme === "dark"}
-						className="font-semibold"
-					>
-						{"회원가입"}
-					</Button>
-					<div className={"text-sm text-right mt-2 md:text-base"}>
+
+					<div className={"text-sm text-right md:text-base"}>
 						<Link
 							href={"/auth/find"}
 							className={clsx(
 								"cursor-pointer underline hover:no-underline transition-all duration-200",
-								theme === "normal" 
-									? "text-green-700 hover:text-green-800" 
+								theme === "normal"
+									? "text-green-700 hover:text-green-800"
 									: "text-green-400 hover:text-green-300"
 							)}
 							tabIndex={0}
 						>
-							{"로그인 정보를 잊으셨나요?"}
+							로그인 정보를 잊으셨나요?
 						</Link>
 					</div>
 				</div>
@@ -159,4 +258,4 @@ const LoginClient = () => {
 	)
 }
 
-export default LoginClient; 
+export default LoginClient;

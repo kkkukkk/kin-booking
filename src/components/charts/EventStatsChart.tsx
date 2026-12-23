@@ -395,12 +395,12 @@ const EventStatsChart: React.FC<EventStatsChartProps> = ({ events, theme }) => {
   return (
     <div className="w-full h-full">
       {/* 세로 차트 (데스크톱에서만 표시) */}
-      <div className="hidden sm:block w-full h-full">
+      <div className="hidden md:block w-full h-full">
         <Bar data={verticalChartData} options={verticalOptions} />
       </div>
       
       {/* 가로 차트 (모바일에서만 표시) */}
-      <div className="block sm:hidden w-full h-full">
+      <div className="block md:hidden w-full h-full">
         <Bar data={horizontalChartData} options={horizontalOptions} />
       </div>
     </div>

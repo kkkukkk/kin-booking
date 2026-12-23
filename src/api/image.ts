@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { publicStorageObjectUrl } from "@/util/storage";
 import { fetchActiveLoginSlideImages } from './appImages';
 
 export const fetchLoginImages = async (): Promise<string[]> => {
@@ -29,9 +30,7 @@ export const fetchLoginImages = async (): Promise<string[]> => {
 
 		return data
 			.filter((file: { name?: string }) => file.name)
-			.map(
-				(file: { name: string }) =>
-					`https://smoemdfpvkatezrsrttu.supabase.co/storage/v1/object/public/kin/login-slide/${file.name}`
-			);
+			.map((file: { name: string }) => publicStorageObjectUrl(`kin/login-slide/${file.name}`))
+			.filter((url): url is string => Boolean(url));
 	}
 };

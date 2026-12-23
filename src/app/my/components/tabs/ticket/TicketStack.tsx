@@ -14,9 +14,10 @@ import clsx from 'clsx';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { useRequestCancelAllTicketsByEvent } from '@/hooks/api/useTickets';
 import { useRefundAccountByUserId, useCreateRefundAccount } from '@/hooks/api/useRefundAccounts';
-import { useCreateRefundRequestMapping } from '@/hooks/api/useRefundRequestMapping';
+import { useCreateRefundRequestMapping, useRefundRequestMappingByReservation } from '@/hooks/api/useRefundRequestMapping';
+import { shouldShowSharedRefundAccountNotice } from '@/util/refundAccountNotice';
 import { useAlert } from '@/providers/AlertProvider';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import { CalendarIcon } from '@/components/icon/CalendarIcon';
@@ -25,6 +26,7 @@ import { TicketIcon } from '@/components/icon/TicketIcon';
 import { MapIcon } from '@/components/icon/MapIcon';
 import TicketQRModal from '@/app/my/components/tabs/ticket/TicketQRModal';
 import RefundAccountModal from '@/app/my/components/tabs/ticket/RefundAccountModal';
+import { formatKst } from '@/util/kstDateTime';
 
 interface TicketStackProps {
 	eventId: string;
@@ -49,11 +51,10 @@ const TicketStack = ({
 	const { mutate: createRefundAccount, isPending: isCreatingAccount } = useCreateRefundAccount();
 	const { mutate: createRefundRequestMapping, isPending: isCreatingMapping } = useCreateRefundRequestMapping();
 	const { showAlert } = useAlert();
-	const { session } = useSession();
+	const { appUserId } = useAppUserId();
 	const router = useRouter();
 
-	// 기존 환불계좌 조회
-	const { data: existingRefundAccounts } = useRefundAccountByUserId(session?.user?.id || '');
+	const { data: existingRefundAccounts } = useRefundAccountByUserId(appUserId ?? '');
 
 	// 티켓 스택의 통합 상태 (첫 번째 티켓의 상태를 기준으로 함)
 	const stackStatus = useMemo(() => {
@@ -61,12 +62,24 @@ const TicketStack = ({
 		return tickets[0].status;
 	}, [tickets]);
 
+	// 이 스택이 양도받은 티켓 묶음인지 (탭이 transferred_at 유무로 스택을 나누므로 한 스택은 한 종류)
+	const isTransferredStack = tickets.length > 0 && !!tickets[0].transferredAt;
+
+	// 같은 예매·같은 묶음(일반/양도받은)에 이미 저장된 환불계좌 매핑이 있는지 (환불계좌 모달을 열었을 때만 조회, 읽기 전용)
+	const { data: existingMapping, isFetched: isMappingFetched } = useRefundRequestMappingByReservation(
+		tickets[0]?.reservationId ?? '',
+		appUserId ?? '',
+		eventId,
+		isTransferredStack,
+		showRefundAccountModal,
+	);
+
 	// 양도 받은 티켓인지 확인
 	const isReceivedTicket = useMemo(() => {
-		if (tickets.length === 0 || !session?.user?.id) return false;
+		if (tickets.length === 0 || !appUserId) return false;
 		const firstTicket = tickets[0];
-		return firstTicket.transferredAt && firstTicket.ownerId === session.user.id;
-	}, [tickets, session?.user?.id]);
+		return firstTicket.transferredAt && firstTicket.ownerId === appUserId;
+	}, [tickets, appUserId]);
 
 	// 상태별 스타일 클래스
 	const getStatusStyle = () => {
@@ -179,7 +192,7 @@ const TicketStack = ({
 
 	// 취소 신청 처리
 	const handleCancelRequest = async () => {
-		if (!session?.user?.id) return;
+		if (!appUserId) return;
 
 		const activeTickets = tickets.filter(ticket => ticket.status === TicketStatus.Active);
 		if (activeTickets.length === 0) return;
@@ -190,7 +203,7 @@ const TicketStack = ({
 
 	// 환불계좌 입력 후 취소 신청 처리
 	const handleRefundAccountSubmit = async (accountInfo: { bankName: string; accountNumber: string; accountHolder: string; id?: string }) => {
-		if (!session?.user?.id) return;
+		if (!appUserId) return;
 
 		const activeTickets = tickets.filter(ticket => ticket.status === TicketStatus.Active);
 		if (activeTickets.length === 0) return;
@@ -207,7 +220,7 @@ const TicketStack = ({
 			} else {
 				// 새 계좌 생성
 				createRefundAccount({
-					userId: session.user.id,
+					userId: appUserId,
 					bankName: accountInfo.bankName,
 					accountNumber: accountInfo.accountNumber,
 					accountHolder: accountInfo.accountHolder
@@ -223,18 +236,20 @@ const TicketStack = ({
 							if (confirmed) {
 								// 환불 요청 매핑 생성
 								createRefundRequestMapping({
-									userId: session.user.id,
+									userId: appUserId,
 									refundAccountId: newAccount.id,
 									reservationId: activeTickets[0].reservationId,
-									eventId: activeTickets[0].eventId
+									eventId: activeTickets[0].eventId,
+									isTransferred: !!activeTickets[0].transferredAt
 								}, {
 									onSuccess: () => {
 										// 매핑 생성 성공 후 취소 신청
 										requestCancelAllTickets({
 											eventId,
-											userId: session.user.id,
+											userId: appUserId,
 											reservationId: activeTickets[0].reservationId,
 											tickets: activeTickets,
+											isTransferred: isTransferredStack,
 										});
 									},
 									onError: (error) => {
@@ -270,18 +285,20 @@ const TicketStack = ({
 				if (confirmed) {
 					// 환불 요청 매핑 생성
 					createRefundRequestMapping({
-						userId: session.user.id,
+						userId: appUserId,
 						refundAccountId,
 						reservationId: activeTickets[0].reservationId,
-						eventId: activeTickets[0].eventId
+						eventId: activeTickets[0].eventId,
+						isTransferred: !!activeTickets[0].transferredAt
 					}, {
 						onSuccess: () => {
 							// 매핑 생성 성공 후 취소 신청
 							requestCancelAllTickets({
 								eventId,
-								userId: session.user.id,
+								userId: appUserId,
 								reservationId: activeTickets[0].reservationId,
 								tickets: activeTickets,
+								isTransferred: isTransferredStack,
 							});
 						},
 						onError: (error) => {
@@ -309,13 +326,12 @@ const TicketStack = ({
 
 	// 공연 일자 포맷팅
 	const formatEventDate = (dateString: string) => {
-		const date = dayjs(dateString);
 		return {
-			full: date.format('YYYY년 M월 D일 dddd'),
-			time: date.format('HH:mm'),
-			short: date.format('M월 D일'),
-			detailed: date.format('YYYY년 M월 D일'),
-			weekday: date.format('ddd')
+			full: formatKst(dateString, 'YYYY년 M월 D일 dddd'),
+			time: formatKst(dateString, 'HH:mm'),
+			short: formatKst(dateString, 'M월 D일'),
+			detailed: formatKst(dateString, 'YYYY년 M월 D일'),
+			weekday: formatKst(dateString, 'ddd')
 		};
 	};
 
@@ -442,7 +458,7 @@ const TicketStack = ({
 							</div>
 							{tickets[0].transferredAt && (
 								<div className="text-xs opacity-70 mt-1">
-									양도일: {dayjs(tickets[0].transferredAt).format('YYYY년 M월 D일')}
+									양도일: {formatKst(tickets[0].transferredAt, 'YYYY년 M월 D일')}
 								</div>
 							)}
 						</div>
@@ -646,7 +662,7 @@ const TicketStack = ({
 					ticketNumbers={tickets.map(ticket => ticket.ticketNumber)}
 					eventName={eventName}
 					eventId={eventId}
-					userId={session?.user?.id || ''}
+					userId={appUserId || ''}
 					reservationId={tickets[0].reservationId}
 				/>
 			)}
@@ -660,6 +676,7 @@ const TicketStack = ({
 					existingAccounts={existingRefundAccounts}
 					isSubmitting={isCreatingAccount || isCreatingMapping}
 					theme={theme}
+					showSharedAccountNotice={shouldShowSharedRefundAccountNotice(existingMapping, isMappingFetched)}
 				/>
 			)}
 		</ThemeDiv>

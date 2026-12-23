@@ -4,16 +4,14 @@ import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import Button from '@/components/base/Button';
-import { StatusBadge } from '@/components/status/StatusBadge';
 import { useFriends, useDeleteFriendRelation } from '@/hooks/api/useFriends';
-import { FriendStatus } from '@/types/model/friends';
 import { FriendWithUser } from '@/types/dto/friends';
 import { useAlert } from '@/providers/AlertProvider';
 import { UsersIcon } from '@/components/icon/FriendIcons';
 import UserInfo from '@/components/user/UserInfo';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
 import { useState } from 'react';
+import { formatKst } from '@/util/kstDateTime';
 
 const FriendList = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -112,7 +110,7 @@ const FriendList = () => {
   return (
     <div className="space-y-3">
       <div>
-        <h3>친구({currentFriends.length}명)</h3>
+        <h3 className="text-base md:text-lg font-semibold">친구 ({currentFriends.length}명)</h3>
       </div>
       {currentFriends.map((friend) => (
         <ThemeDiv
@@ -127,18 +125,10 @@ const FriendList = () => {
             <UserInfo
               name={friend.counterpartName}
               email={friend.counterpartEmail}
-              subtitle={`${dayjs(friend.updatedAt || friend.createdAt).format('YYYY.MM.DD')} 친구됨`}
+              maskEmail={true}
+              subtitle={`${formatKst(friend.updatedAt || friend.createdAt, 'YYYY.MM.DD')} 친구됨`}
               theme={theme}
               avatarSize="md"
-              rightElement={
-                <StatusBadge
-                  status={FriendStatus.Accepted}
-                  theme={theme}
-                  variant="badge"
-                  size="sm"
-                  statusType="friend"
-                />
-              }
             />
 
             {/* 액션 버튼 */}
@@ -147,7 +137,7 @@ const FriendList = () => {
                 onClick={() => handleDeleteFriend(friend.counterpartName, friend.counterpartUserId)}
                 theme="dark"
                 fontSize={"text-sm"}
-                className="px-2 py-1 bg-red-500 hover:bg-red-600 font-semibold whitespace-nowrap"
+                className="min-h-11 md:min-h-9 px-3 py-0 bg-red-500 hover:bg-red-600 font-semibold whitespace-nowrap"
                 disabled={isDeleting}
               >
                 끊기

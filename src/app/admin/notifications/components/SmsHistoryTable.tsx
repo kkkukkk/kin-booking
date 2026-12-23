@@ -1,7 +1,7 @@
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { SmsHistory } from '@/types/model/sms';
 import { Theme } from '@/types/ui/theme';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 interface SmsHistoryTableProps {
     history: SmsHistory[];
@@ -102,7 +102,7 @@ const SmsHistoryTable = ({ history, theme }: SmsHistoryTableProps) => {
                                 </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                {item.sentAt ? dayjs(item.sentAt).format('YYYY-MM-DD HH:mm') : '-'}
+                                {item.sentAt ? formatKst(item.sentAt, 'YYYY-MM-DD HH:mm') : '-'}
                             </td>
                         </tr>
                     ))}

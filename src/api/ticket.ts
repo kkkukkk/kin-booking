@@ -121,15 +121,24 @@ export const requestCancelTicket = async (ticketId: string, userId: string): Pro
 };
 
 // 취소 신청 승인 (관리자용)
-export const approveCancelRequest = async (eventId: string, reservationId: string, ownerId: string): Promise<{ updated: number }> => {
-  // 취소할 티켓 수 조회
-  const { data: ticketsToCancel, error: countError } = await supabase
+// isTransferred: 사용자 화면 스택과 같은 기준으로 묶음을 나눈다 (transferred_at 있음 = 양도받은 묶음)
+export const approveCancelRequest = async (
+  eventId: string,
+  reservationId: string,
+  ownerId: string,
+  isTransferred: boolean
+): Promise<{ updated: number }> => {
+  // 취소할 티켓 수 조회 (같은 종류의 묶음만)
+  const baseQuery = supabase
     .from('ticket')
     .select('id')
     .eq('event_id', eventId)
     .eq('reservation_id', reservationId)
     .eq('owner_id', ownerId)
     .eq('status', 'cancel_requested');
+  const { data: ticketsToCancel, error: countError } = await (isTransferred
+    ? baseQuery.not('transferred_at', 'is', null)
+    : baseQuery.is('transferred_at', null));
 
   if (countError) throw countError;
   if (!ticketsToCancel || ticketsToCancel.length === 0) return { updated: 0 };
@@ -148,15 +157,24 @@ export const approveCancelRequest = async (eventId: string, reservationId: strin
 };
 
 // 티켓 묶음 취소 신청 (특정 예매 그룹만)
-export const requestCancelAllTicketsByEvent = async (eventId: string, userId: string, reservationId: string): Promise<{ updated: number }> => {
-  // 공연 id + 사용자 id + 예매 id로 활성 상태 티켓들 조회 (특정 예매 그룹만)
-  const { data: tickets, error } = await supabase
+// isTransferred: 사용자 스택(양도받은 티켓 여부)과 같은 기준으로 대상을 제한한다
+export const requestCancelAllTicketsByEvent = async (
+  eventId: string,
+  userId: string,
+  reservationId: string,
+  isTransferred: boolean
+): Promise<{ updated: number }> => {
+  // 공연 id + 사용자 id + 예매 id + 양도 여부로 활성 상태 티켓들 조회 (스택 하나만)
+  const baseQuery = supabase
     .from('ticket')
     .select('id')
     .eq('event_id', eventId)
     .eq('owner_id', userId)
     .eq('reservation_id', reservationId)
     .eq('status', 'active');
+  const { data: tickets, error } = await (isTransferred
+    ? baseQuery.not('transferred_at', 'is', null)
+    : baseQuery.is('transferred_at', null));
 
   if (error) throw error;
   if (!tickets || tickets.length === 0) return { updated: 0 };
@@ -198,6 +216,8 @@ export const getTicketGroups = async (params?: FetchTicketGroupDto) => {
       owner_id,
       status,
       created_at,
+      transferred_at,
+      cancel_requested_at,
       event:event_id(event_name, event_date),
       user:owner_id(name)
     `);
@@ -251,6 +271,8 @@ export const getTicketGroupsByOwnerId = async (ownerId: string) => {
       status,
       created_at,
       updated_at,
+      transferred_at,
+      cancel_requested_at,
       event:event_id(event_name, event_date),
       user:owner_id(name)
     `)
@@ -270,6 +292,8 @@ export const getAllTicketsForStats = async () => {
       reservation_id,
       owner_id,
       status,
+      transferred_at,
+      cancel_requested_at,
       events:event_id(event_name),
       users:owner_id(name)
     `);

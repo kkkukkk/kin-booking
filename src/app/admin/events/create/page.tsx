@@ -17,6 +17,8 @@ import { useUploadEventPoster } from '@/hooks/api/useEventMedia';
 import { useCreateEvent } from '@/hooks/api/useEvents';
 import useToast from '@/hooks/useToast';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { kstInputToUtcIso } from '@/util/kstDateTime';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 const CreateEventPage = () => {
   const router = useRouter();
@@ -206,7 +208,8 @@ const CreateEventPage = () => {
       const newEvent = await createEventMutation.mutateAsync({
         eventName: formData.eventName,
         description: formData.description,
-        eventDate: formData.eventDateTime,
+        // datetime-local 값은 KST 벽시계 → UTC ISO로 변환해서 저장 (DB 세션 TimeZone=UTC라 그대로 보내면 +9h 밀림)
+        eventDate: kstInputToUtcIso(formData.eventDateTime),
         location: formData.location,
         ticketPrice: Number(formData.ticketPrice),
         status: formData.status,
@@ -240,7 +243,7 @@ const CreateEventPage = () => {
       router.push('/admin/events');
     } catch (error) {
       showToast({
-        message: '공연 생성에 실패했습니다.',
+        message: getPermissionErrorMessage(error) ?? '공연 생성에 실패했습니다.',
         iconType: 'error',
         autoCloseTime: 3000,
       });

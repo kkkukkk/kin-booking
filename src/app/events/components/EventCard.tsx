@@ -3,7 +3,6 @@
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { EventWithCurrentStatus } from "@/types/dto/events";
-import dayjs from "dayjs";
 import { LocationIcon } from "@/components/icon/LocationIcon";
 import ThemeDiv from "@/components/base/ThemeDiv";
 import { CalendarIcon } from "@/components/icon/CalendarIcon";
@@ -13,6 +12,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { StatusBadge } from "@/components/status/StatusBadge";
 import EventPosterWrapper from "../[eventId]/components/EventPosterWrapper";
 import clsx from "clsx";
+import { formatKst } from '@/util/kstDateTime';
 
 interface EventCardProps {
 	event: EventWithCurrentStatus;
@@ -71,7 +71,7 @@ const EventCard = ({ event, index }: EventCardProps) => {
 					<div className="flex items-center text-xs md:text-sm">
 						<CalendarIcon className="w-3 h-3 md:w-4 md:h-4" />
 						<span className="ml-1 md:ml-2 line-clamp-1">
-							{dayjs(event.eventDate).format('YYYY년 MM월 DD일 HH:mm')}
+							{formatKst(event.eventDate, 'YYYY년 MM월 DD일 HH:mm')}
 						</span>
 					</div>
 

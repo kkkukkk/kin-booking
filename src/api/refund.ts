@@ -5,12 +5,13 @@ import {
 	UpdateRefundAccountDto,
 } from '@/types/dto/refundAccount';
 import { toCamelCaseKeys, toSnakeCaseKeys } from '@/util/case/case';
+import { SnakeCase } from '@/util/case/type';
 
 // 환불 계좌 생성
 export const createRefundAccount = async (data: CreateRefundAccountDto): Promise<RefundAccount> => {
 	const { data: refundAccount, error } = await supabase
 		.from('refund_account')
-		.insert(toSnakeCaseKeys(data))
+		.insert(toSnakeCaseKeys<SnakeCase<CreateRefundAccountDto>>(data))
 		.select()
 		.single();
 
@@ -40,7 +41,7 @@ export const fetchRefundAccountByUserId = async (userId: string): Promise<Refund
 export const updateRefundAccount = async (id: string, data: UpdateRefundAccountDto): Promise<RefundAccount> => {
 	const { data: refundAccount, error } = await supabase
 		.from('refund_account')
-		.update(toSnakeCaseKeys(data))
+		.update(toSnakeCaseKeys<SnakeCase<UpdateRefundAccountDto>>(data))
 		.eq('id', id)
 		.select()
 		.single();

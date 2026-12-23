@@ -5,11 +5,15 @@ import { motion } from "framer-motion";
 import { fadeSlideLeft } from "@/types/ui/motionVariants";
 import { Theme } from "@/types/ui/theme";
 import { isValidPassword } from "@/util/validators";
+import { stepHeaderPanelClass, stepHintTextClass } from "@/util/onboardingUi";
 import clsx from "clsx";
 import InputWithPasswordToggle from "@/components/base/InputWithPasswordToggle";
 import AnimatedTextWithIcon from "@/components/base/AnimatedTextWithIcon";
 import { KeyIcon } from "@/components/icon/KeyIcon";
 import { BulbIcon } from "@/components/icon/BulbIcon";
+
+const DEFAULT_DESCRIPTION =
+	'비밀번호는 특수문자를 포함해 8자 이상 작성해주세요!';
 
 interface PasswordProps {
 	key: string;
@@ -18,6 +22,8 @@ interface PasswordProps {
 	isValid: boolean,
 	onValidChange: (isValid: boolean, reason?: "invalidFormat" | "notMatch" | null) => void;
 	theme?: Theme,
+	/** 비밀번호가 필요한 이유/규칙 안내 */
+	description?: string,
 }
 
 const Password = ({
@@ -25,7 +31,8 @@ const Password = ({
 	onChange,
 	isValid,
 	onValidChange,
-	theme
+	theme,
+	description = DEFAULT_DESCRIPTION,
 }: PasswordProps) => {
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [touched, setTouched] = useState(false);
@@ -63,13 +70,13 @@ const Password = ({
 				variants={fadeSlideLeft}
 				initial="hidden"
 				animate="visible"
-				className="p-2 rounded mt-3 mb-6 backdrop-blur-sm bg-white/10 border border-white/10 shadow-lg"
+				className={stepHeaderPanelClass(theme)}
 			>
 				<div className="mb-3">
 					<AnimatedTextWithIcon fontSize={"text-base"} text={"사용할 비밀번호를 입력해주세요!"} rightIcon={<KeyIcon />} />
 				</div>
-				<div className="text-sm text-gray-600">
-					<AnimatedTextWithIcon fontSize={"text-sm"} text={"비밀번호는 특수문자를 포함해 8자 이상 작성해주세요!"} delay={0.8} leftIcon={<BulbIcon />} />
+				<div className={stepHintTextClass(theme)}>
+					<AnimatedTextWithIcon fontSize={"text-sm"} text={description} delay={0.8} leftIcon={<BulbIcon />} />
 				</div>
 			</motion.div>
 

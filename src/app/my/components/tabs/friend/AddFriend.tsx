@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
-import ThemeDiv from '@/components/base/ThemeDiv';
 import Input from '@/components/base/Input';
 import { useSearchUsers } from '@/hooks/api/useUsers';
 import useDebounce from '@/hooks/useDebounce';
@@ -39,22 +38,22 @@ const AddFriend = () => {
           placeholder="이름 또는 이메일로 검색..."
           value={searchQuery}
           onChange={handleSearch}
-          className="w-full"
+          className="w-full h-11"
         />
       </div>
 
       {searchQuery.length >= 2 && (
-        <ThemeDiv className="rounded-lg" isChildren>
+        <>
           {isActuallySearching ? (
             <div className="p-4 text-center">
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500 mx-auto mb-2"></div>
               <p className="text-sm">검색 중...</p>
             </div>
           ) : debouncedQuery.length >= 2 && searchResults && searchResults.length > 0 ? (
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium p-3 border-b border-gray-200">
+            <div className="space-y-3">
+              <h3 className="text-base md:text-lg font-semibold">
                 검색 결과 ({searchResults.length}명)
-              </h4>
+              </h3>
               {searchResults.map((user) => (
                 <UserSearchResult 
                   key={user.id} 
@@ -67,19 +66,32 @@ const AddFriend = () => {
               <p className="text-sm opacity-70">검색 결과가 없어요!</p>
             </div>
           ) : null}
-        </ThemeDiv>
+        </>
       )}
 
       {searchQuery.length === 0 && (
-        <ThemeDiv className="p-6 text-center rounded-lg" isChildren>
-          <div className="flex justify-center mb-4">
-            <SearchIcon size={64} className="opacity-50" />
+        <div className="text-center">
+          <div className="my-6">
+            <div className="relative mx-auto w-24 h-24 mb-4">
+              {/* 검색 아이콘 배경 */}
+              <div className={clsx(
+                "absolute inset-0 rounded-full opacity-20",
+                theme === "normal" ? "bg-pink-100" : "bg-[var(--neon-pink)]/20"
+              )}></div>
+              {/* 검색 아이콘 */}
+              <div className={clsx(
+                "absolute inset-2 rounded-full flex items-center justify-center",
+                theme === "normal" ? "bg-pink-50" : "bg-[var(--neon-pink)]/30"
+              )}>
+                <SearchIcon size={32} className="opacity-60" />
+              </div>
+            </div>
           </div>
           <h3 className="text-base md:text-xl font-semibold mb-2">친구 찾기</h3>
-          <p className="text-xs md:text-sm opacity-70 mb-2">
+          <p className="text-sm opacity-70 mb-2 leading-relaxed">
             이름이나 이메일로 사용자를 검색하세요!
           </p>
-        </ThemeDiv>
+        </div>
       )}
     </div>
   );

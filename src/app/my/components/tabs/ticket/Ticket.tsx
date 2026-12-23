@@ -4,7 +4,7 @@ import React, { useRef, useState, useEffect, useMemo, useCallback } from 'react'
 import { TicketStatus } from '@/types/model/ticket'
 import { useAppSelector } from '@/redux/hooks'
 import { RootState } from '@/redux/store'
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 interface TicketCardProps {
   eventName: string
@@ -137,11 +137,11 @@ const TicketCard = ({
 
   // 공연 날짜 포맷팅
   const formatDate = (date: string) => {
-    return dayjs(date).format('YYYY년 MM월 DD일');
+    return formatKst(date, 'YYYY년 MM월 DD일');
   };
 
   const formatTime = (date: string) => {
-    return dayjs(date).format('HH:mm');
+    return formatKst(date, 'HH:mm');
   };
 
   // 기존 로딩 표시 (주석 처리)

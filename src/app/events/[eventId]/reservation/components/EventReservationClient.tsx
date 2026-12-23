@@ -6,6 +6,7 @@ import { useSpinner } from "@/hooks/useSpinner";
 import { useEffect, useState, useRef } from "react";
 import { useCreateReservation } from "@/hooks/api/useReservations";
 import { useSession } from "@/hooks/useSession";
+import { useAppUserId } from "@/hooks/api/useCanonicalUser";
 import useToast from "@/hooks/useToast";
 import { useAlert } from "@/providers/AlertProvider";
 import ConsentStep from "@/app/events/[eventId]/reservation/components/steps/ConsentStep";
@@ -27,6 +28,7 @@ const EventReservationClient = () => {
 	const { showToast } = useToast();
 	const { showAlert } = useAlert();
 	const { session } = useSession();
+	const { appUserId } = useAppUserId();
 	const { mutate: createReservation, isPending } = useCreateReservation();
 	const { showSpinner, hideSpinner } = useSpinner();
 	const eventId = useParams().eventId as string;
@@ -92,7 +94,7 @@ const EventReservationClient = () => {
 	const event = data!;
 
 	const handleReservation = async () => {
-		if (!session?.user) {
+		if (!session?.user || !appUserId) {
 			showToast({ message: '로그인 후 예매가 가능해요!', iconType: 'warning', autoCloseTime: 3000 });
 			router.push('/login');
 			return;
@@ -129,7 +131,7 @@ const EventReservationClient = () => {
 
 			// 예매 진행
 			createReservation({
-				userId: session.user.id,
+				userId: appUserId,
 				eventId: currentEventData.eventId,
 				quantity: quantity,
 				ticketHolder: ticketHolder,

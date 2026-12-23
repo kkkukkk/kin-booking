@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { Reservation } from "@/types/model/reservation";
 import { CreateReservationDto, FetchReservationDto } from "@/types/dto/reservation";
-import { createReservation, fetchReservation, fetchReservationWithEvent, cancelPendingReservation, approveReservation } from "@/api/reservation";
+import { createReservation, fetchReservation, fetchReservationWithEvent, cancelPendingReservation, approveReservation, confirmReservationWithPayment } from "@/api/reservation";
+import { ConfirmReservationPaymentInput, ConfirmReservationResult } from "@/util/confirmReservation";
 import { PaginationParams } from "@/util/pagination/type";
 
 export const useCreateReservation = () => {
@@ -28,6 +29,25 @@ export const useApproveReservation = () => {
 			// 예매 관련 쿼리들 무효화
 			queryClient.invalidateQueries({ queryKey: ['reservations'] });
 			queryClient.invalidateQueries({ queryKey: ['tickets'] });
+		},
+	});
+};
+
+// 예매 확정 + 입금 저장 (원자적 RPC 한 번)
+export const useConfirmReservationWithPayment = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation<ConfirmReservationResult, Error, ConfirmReservationPaymentInput>({
+		mutationFn: confirmReservationWithPayment,
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ['reservations'] });
+			queryClient.invalidateQueries({ queryKey: ['tickets'] });
+			queryClient.invalidateQueries({ queryKey: ['ticketGroups'] });
+			queryClient.invalidateQueries({ queryKey: ['ticketStats'] });
+			queryClient.invalidateQueries({ queryKey: ['paymentTransactions'] });
+			queryClient.invalidateQueries({ queryKey: ['events'] });
+			queryClient.invalidateQueries({ queryKey: ['events_with_current_status'] });
+			queryClient.invalidateQueries({ queryKey: ['event_by_id'] });
 		},
 	});
 };

@@ -1,16 +1,8 @@
-import Card from "@/components/Card";
-import RegisterClient from "@/app/register/components/RegisterClient";
+import { redirect } from 'next/navigation';
 
+/** @deprecated 신규 이메일 가입 중단 — /login 으로 안내 */
 const RegisterPage = () => {
-	return (
-		<Card
-			innerScroll
-			className="mx-auto"
-			width="w-[80%]"
-		>
-			<RegisterClient />
-		</Card>
-	);
+	redirect('/login');
 };
 
 export default RegisterPage;

@@ -2,7 +2,7 @@
 
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useTransferTicketsByReservation, useTicketsWithEventByOwnerId } from '@/hooks/api/useTickets';
 import { useEventById } from '@/hooks/api/useEvents';
 import { useFriends } from '@/hooks/api/useFriends';
@@ -20,7 +20,7 @@ import Button from '@/components/base/Button';
 const TransferClient = () => {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
   const theme = useAppSelector((state: RootState) => state.theme.current);
 
   // URL 파라미터
@@ -35,7 +35,7 @@ const TransferClient = () => {
 
   // 데이터 조회
   const { data: friends, isLoading: friendsLoading } = useFriends();
-  const { data: userTickets, isLoading: ticketsLoading } = useTicketsWithEventByOwnerId(session?.user?.id || '');
+  const { data: userTickets, isLoading: ticketsLoading } = useTicketsWithEventByOwnerId(appUserId ?? '');
   const { data: eventData } = useEventById(eventId || '');
   const { mutate: transferTickets, isPending: isTransferring } = useTransferTicketsByReservation();
 
@@ -74,7 +74,7 @@ const TransferClient = () => {
 
   // 양도 실행
   const handleTransfer = async () => {
-    if (!session?.user?.id || !selectedFriendId || !reservationId || !eventId) return;
+    if (!appUserId || !selectedFriendId || !reservationId || !eventId) return;
 
     // 실제 양도할 티켓 수 확인
     const actualTransferCount = Math.min(transferCount, targetTickets.length);
@@ -86,7 +86,7 @@ const TransferClient = () => {
       reservationId,
       eventId,
       toUserId: selectedFriendId,
-      fromUserId: session.user.id,
+      fromUserId: appUserId,
       transferCount: actualTransferCount,
       reason: transferReason || null
     }, {

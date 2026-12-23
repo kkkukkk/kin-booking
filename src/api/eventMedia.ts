@@ -72,7 +72,7 @@ export const uploadEventImage = async (
 
 	const { data: mediaRecord, error: mediaError } = await supabase
 		.from('event_media')
-		.insert(toSnakeCaseKeys(mediaData))
+		.insert(toSnakeCaseKeys<typeof mediaData>(mediaData))
 		.select()
 		.single();
 
@@ -134,7 +134,7 @@ export const uploadEventPoster = async (
 
         const { data: mediaRecord, error: insertError } = await supabase
             .from('event_media')
-            .insert(toSnakeCaseKeys(mediaData))
+            .insert(toSnakeCaseKeys<typeof mediaData>(mediaData))
             .select()
             .single();
 

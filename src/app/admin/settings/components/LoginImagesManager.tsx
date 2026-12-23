@@ -13,6 +13,7 @@ import {
 import { AppImage } from '@/types/model/appImages';
 import { CreateAppImageDto } from '@/types/dto/appImages';
 import Button from '@/components/base/Button';
+import { FolderIcon } from '@/components/icon/FolderIcon';
 import Input from '@/components/base/Input';
 import useToast from '@/hooks/useToast';
 import useImageUpload from '@/hooks/useImageUpload';
@@ -39,6 +40,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import Spinner from '@/components/spinner/Spinner';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 export default function LoginImagesManager() {
   const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -110,7 +112,7 @@ export default function LoginImagesManager() {
       await loadImages();
     } catch (error) {
       console.error('이미지 저장 실패:', error);
-      showToast({ message: '이미지 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
+      showToast({ message: getPermissionErrorMessage(error) ?? '이미지 저장에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
     }
   };
 
@@ -141,7 +143,7 @@ export default function LoginImagesManager() {
         await loadImages();
       } catch (error) {
         console.error('이미지 삭제 실패:', error);
-        showToast({ message: '이미지 삭제에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
+        showToast({ message: getPermissionErrorMessage(error) ?? '이미지 삭제에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
       }
     }
   };
@@ -164,7 +166,7 @@ export default function LoginImagesManager() {
 
       updateImageOrder(updates).catch(error => {
         console.error('순서 업데이트 실패:', error);
-        showToast({ message: '순서 업데이트에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
+        showToast({ message: getPermissionErrorMessage(error) ?? '순서 업데이트에 실패했습니다.', iconType: 'error', autoCloseTime: 3000 });
       });
     }
   };
@@ -241,7 +243,7 @@ export default function LoginImagesManager() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className="text-lg">📁</div>
+                        <FolderIcon className="w-6 h-6 mx-auto" />
                         <div className="text-sm">클릭하여 이미지 선택</div>
                         <div className="text-xs text-gray-500">또는 이미지 파일을 여기에 드래그</div>
                       </div>
@@ -440,7 +442,7 @@ function SortableImageItem({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="text-lg">📁</div>
+                      <FolderIcon className="w-6 h-6 mx-auto" />
                       <div className="text-sm">클릭하여 이미지 선택</div>
                       <div className="text-xs text-gray-500">또는 이미지 파일을 여기에 드래그</div>
                     </div>

@@ -11,20 +11,21 @@ import SearchBar from '@/components/search/SearchBar';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import TeamMemberModal from './TeamMemberModal';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { getUserHighestRole } from '@/util/userRole';
 import { UserRoleStatus } from '@/types/model/userRole';
-import { useUsers } from '@/hooks/api/useUsers';
+import { useUserById } from '@/hooks/api/useUsers';
 import useToast from '@/hooks/useToast';
 import { useAlert } from '@/providers/AlertProvider';
 import { StatusBadge } from '@/components/status/StatusBadge';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 
 const TeamMembersClient = () => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
     const { showToast } = useToast();
     const { showAlert } = useAlert();
-    const { session } = useSession();
+    const { appUserId } = useAppUserId();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingMember, setEditingMember] = useState<TeamMemberViewDto | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
@@ -33,10 +34,10 @@ const TeamMembersClient = () => {
     const { data: teamMembers, isLoading, error, refetch } = useTeamMembers();
     const updateTeamMemberMutation = useUpdateTeamMember();
 
-    // 현재 로그인한 사용자 정보 조회
-    const { data: currentUser } = useUsers({ id: session?.user?.id });
-    const currentUserRole = getUserHighestRole(currentUser?.data?.[0] || null);
-    const isMaster = currentUserRole === UserRoleStatus.Master;
+    const { data: currentUser } = useUserById(appUserId ?? '');
+    const currentUserRole = getUserHighestRole(appUserId ? (currentUser ?? null) : null);
+    // 팀 관리(활성 토글·순서·역할)는 MASTER/MANAGER 전용
+    const canManageTeam = currentUserRole === UserRoleStatus.Master || currentUserRole === UserRoleStatus.Manager;
 
 
 
@@ -56,9 +57,9 @@ const TeamMembersClient = () => {
     };
 
     const handleToggleActive = async (member: TeamMemberViewDto) => {
-        if (!isMaster) {
+        if (!canManageTeam) {
             showToast({
-                message: '멤버 상태 변경은 마스터 권한이 필요합니다.',
+                message: '멤버 상태 변경은 마스터 또는 매니저 권한이 필요합니다.',
                 iconType: 'error',
                 autoCloseTime: 3000
             });
@@ -90,7 +91,7 @@ const TeamMembersClient = () => {
                 refetch();
             } catch (error) {
                 showToast({
-                    message: `멤버 ${action}에 실패했습니다.`,
+                    message: getPermissionErrorMessage(error) ?? `멤버 ${action}에 실패했습니다.`,
                     iconType: 'error',
                     autoCloseTime: 3000
                 });
@@ -143,7 +144,7 @@ const TeamMembersClient = () => {
                             </a>
                         ) : '-'}
                     </div>
-                    {isMaster && (
+                    {canManageTeam && (
                         <div className="mt-2 flex justify-end">
                             <button
                                 onClick={(e) => {
@@ -240,7 +241,7 @@ const TeamMembersClient = () => {
             header: '작업',
             render: (member: TeamMemberViewDto) => (
                 <div className="flex space-x-2">
-                    {isMaster && (
+                    {canManageTeam && (
                         <button
                             onClick={(e) => {
                                 e.stopPropagation(); // 행 클릭 이벤트 방지
@@ -294,7 +295,7 @@ const TeamMembersClient = () => {
             </div>
 
             {/* 테이블 상단 정보 영역 */}
-            <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-2">
+            <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
                 {/* 총 개수 */}
                 <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
                     <span className="text-sm text-gray-400">
@@ -347,6 +348,8 @@ const TeamMembersClient = () => {
                         setEditingMember(null);
                         refetch();
                     }}
+                    canManageTeam={canManageTeam}
+                    currentUserId={appUserId}
                 />
             )}
         </ThemeDiv>

@@ -9,16 +9,16 @@ import {
 import { Friends, FriendStatus } from '@/types/model/friends';
 import { CreateFriendRequest, FriendResponse, FriendWithUser } from "@/types/dto/friends";
 import useToast from '@/hooks/useToast';
-import { useSession } from '@/hooks/useSession';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 
 // 친구 목록 조회
 export const useFriends = () => {
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useQuery<FriendWithUser[]>({
-    queryKey: ['friends', session?.user?.id],
+    queryKey: ['friends', appUserId],
     queryFn: () => getFriends(),
-    enabled: !!session?.user?.id,
+    enabled: !!appUserId,
     retry: 1,
     retryDelay: 1000,
     staleTime: 0,
@@ -27,12 +27,12 @@ export const useFriends = () => {
 
 // 요청(보낸/받은) 목록 조회
 export const useFriendRequests = () => {
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useQuery<FriendWithUser[], Error, FriendResponse>({
-    queryKey: ['friendRequests', session?.user?.id],
+    queryKey: ['friendRequests', appUserId],
     queryFn: () => getFriendRequests(),
-    enabled: !!session?.user?.id,
+    enabled: !!appUserId,
     staleTime: 0,
     gcTime: 1000 * 60,
     retry: 1,
@@ -53,17 +53,16 @@ export const useFriendRequests = () => {
 export const useSendFriendRequest = () => {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useMutation<Friends, Error, CreateFriendRequest>({
     mutationFn: (request) => {
-      if (!session?.user?.id) throw new Error('로그인이 필요합니다.');
+      if (!appUserId) throw new Error('로그인이 필요합니다.');
       if (!request.friendId) throw new Error('친구 ID가 필요합니다.');
-      return sendFriendRequest(request, session.user.id);
+      return sendFriendRequest(request, appUserId);
     },
     onSuccess: () => {
-      // 성공 시에만 캐시 무효화
-      queryClient.invalidateQueries({ queryKey: ['friendRequests', session?.user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', appUserId] });
       queryClient.invalidateQueries({ queryKey: ['searchUsers'] });
       showToast({ message: '친구 요청을 보냈어요.', iconType: 'success', autoCloseTime: 3000 });
     },
@@ -77,17 +76,16 @@ export const useSendFriendRequest = () => {
 export const useRespondToFriendRequest = () => {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useMutation<Friends, Error, { friendId: string; status: FriendStatus }>({
     mutationFn: ({ friendId, status }) => {
-      if (!session?.user?.id) throw new Error('로그인이 필요합니다.');
-      return respondToFriendRequest(friendId, status, session.user.id);
+      if (!appUserId) throw new Error('로그인이 필요합니다.');
+      return respondToFriendRequest(friendId, status, appUserId);
     },
     onSuccess: (_, { status }) => {
-      // 성공 시에만 캐시 무효화
-      queryClient.invalidateQueries({ queryKey: ['friendRequests', session?.user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['friends', session?.user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', appUserId] });
+      queryClient.invalidateQueries({ queryKey: ['friends', appUserId] });
 
       const message = status === FriendStatus.Accepted
         ? '친구 요청을 수락했어요!'
@@ -104,18 +102,17 @@ export const useRespondToFriendRequest = () => {
 export const useDeleteFriendRelation = () => {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useMutation<unknown, Error, { targetId?: string; status?: FriendStatus; requestId?: string }>({
     mutationFn: ({ targetId, status, requestId }) =>
-      deleteFriendRelation(session?.user?.id || '', targetId, status, requestId),
+      deleteFriendRelation(appUserId || '', targetId, status, requestId),
     onSuccess: (_, { targetId, status }) => {
-      // 성공 시에만 캐시 무효화 (UI는 컴포넌트에서 관리)
       if (targetId) {
-        queryClient.invalidateQueries({ queryKey: ['friends', session?.user?.id] });
+        queryClient.invalidateQueries({ queryKey: ['friends', appUserId] });
         showToast({ message: '친구를 삭제했어요.', iconType: 'success', autoCloseTime: 3000 });
       } else {
-        queryClient.invalidateQueries({ queryKey: ['friendRequests', session?.user?.id] });
+        queryClient.invalidateQueries({ queryKey: ['friendRequests', appUserId] });
         const message = status === FriendStatus.Pending ? '요청을 취소했어요.' : '요청을 삭제했어요.';
         showToast({ message, iconType: 'success', autoCloseTime: 3000 });
       }
@@ -128,13 +125,13 @@ export const useDeleteFriendRelation = () => {
 
 // 친구 관계 확인
 export const useCheckFriendStatus = (friendId: string) => {
-  const { session } = useSession();
+  const { appUserId } = useAppUserId();
 
   return useQuery({
-    queryKey: ['friendStatus', friendId],
-    queryFn: () => checkFriendStatus(friendId, session?.user?.id || ''),
-    enabled: !!friendId && !!session?.user?.id,
-    staleTime: 30000, // 30초간 캐시 (UI 상태 관리로 인해 더 오래 캐시 가능)
+    queryKey: ['friendStatus', friendId, appUserId],
+    queryFn: () => checkFriendStatus(friendId, appUserId || ''),
+    enabled: !!friendId && !!appUserId,
+    staleTime: 30000,
     retry: 1,
   });
-}; 
+};

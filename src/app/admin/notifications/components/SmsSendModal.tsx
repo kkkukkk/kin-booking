@@ -10,6 +10,7 @@ import CheckBox from '@/components/base/CheckBox';
 import { useSendSms, useSendEventSms } from '@/hooks/api/useSms';
 import { SmsTemplate } from '@/types/model/sms';
 import { Theme } from '@/types/ui/theme';
+import { getPermissionErrorMessage } from '@/util/permissionError';
 
 interface SmsSendModalProps {
   isOpen: boolean;
@@ -110,7 +111,7 @@ const SmsSendModal = ({
       onSuccess();
     } catch (error) {
       console.error('SMS 발송 실패:', error);
-      alert('SMS 발송에 실패했습니다.');
+      alert(getPermissionErrorMessage(error) ?? 'SMS 발송에 실패했습니다.');
     }
   };
 

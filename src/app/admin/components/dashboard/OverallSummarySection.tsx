@@ -62,8 +62,8 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
         전체 통계
       </motion.h2>
 
-      {/* 모바일: 2열, 태블릿: 3열, 태블릿: 6열 */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4">
+      {/* 768px 미만: 2열, 768px 이상: 6열 */}
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3 md:gap-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -71,8 +71,8 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
           whileHover={{ scale: 1.02, y: -2 }}
           className="transition-all duration-300"
         >
-          <ThemeDiv className={`p-3 sm:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
-            <div className={`text-xl sm:text-2xl font-bold mb-1 ${getBlockColor('events')}`}>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+            <div className={`text-xl md:text-2xl font-bold mb-1 ${getBlockColor('events')}`}>
               {dashboardStats.events.length}
             </div>
             <div className={`text-xs ${getLightTextColor()}`}>전체 공연</div>
@@ -86,8 +86,8 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
           whileHover={{ scale: 1.02, y: -2 }}
           className="transition-all duration-300"
         >
-          <ThemeDiv className={`p-3 sm:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
-            <div className={`text-xl sm:text-2xl font-bold mb-1 ${getBlockColor('users')}`}>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+            <div className={`text-xl md:text-2xl font-bold mb-1 ${getBlockColor('users')}`}>
               {dashboardStats.users.totalUsers.toLocaleString()}
             </div>
             <div className={`text-xs ${getLightTextColor()}`}>전체 사용자</div>
@@ -101,8 +101,8 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
           whileHover={{ scale: 1.02, y: -2 }}
           className="transition-all duration-300"
         >
-          <ThemeDiv className={`p-3 sm:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
-            <div className={`text-xl sm:text-2xl font-bold mb-1 ${getBlockColor('reservations')}`}>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+            <div className={`text-xl md:text-2xl font-bold mb-1 ${getBlockColor('reservations')}`}>
               {dashboardStats.totalReservations.toLocaleString()}
             </div>
             <div className={`text-xs ${getLightTextColor()}`}>총 예매</div>
@@ -116,8 +116,8 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
           whileHover={{ scale: 1.02, y: -2 }}
           className="transition-all duration-300"
         >
-          <ThemeDiv className={`p-3 sm:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
-            <div className={`text-xl sm:text-2xl font-bold mb-1 ${getBlockColor('tickets')}`}>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+            <div className={`text-xl md:text-2xl font-bold mb-1 ${getBlockColor('tickets')}`}>
               {dashboardStats.totalTickets?.toLocaleString() || 0}
             </div>
             <div className={`text-xs ${getLightTextColor()}`}>전체 티켓</div>
@@ -130,10 +130,10 @@ const OverallSummarySection: React.FC<OverallSummarySectionProps> = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.5 }}
           whileHover={{ scale: 1.02, y: -2 }}
-          className="transition-all duration-300 col-span-2 sm:col-span-1 md:col-span-2"
+          className="transition-all duration-300 col-span-2 md:col-span-2"
         >
-          <ThemeDiv className={`p-3 sm:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
-            <div className={`text-xl sm:text-2xl font-bold mb-1 ${getBlockColor('revenue')}`}>
+          <ThemeDiv className={`p-3 md:p-4 rounded-lg text-center ${getCardStyle()}`} isChildren>
+            <div className={`text-xl md:text-2xl font-bold mb-1 ${getBlockColor('revenue')}`}>
               {dashboardStats.totalRevenue.toLocaleString()}원
             </div>
             <div className={`text-xs ${getLightTextColor()}`}>총 수익</div>
@@ -159,35 +159,35 @@ export const OverallSummarySectionSkeleton = ({
         전체 통계
       </h2>
 
-      {/* 모바일: 2열, 태블릿: 3열, 태블릿: 6열 */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4">
+      {/* 768px 미만: 2열, 768px 이상: 6열 */}
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3 md:gap-4">
         {/* 전체 공연 */}
-        <ThemeDiv className="p-3 sm:p-4 rounded-lg text-center" isChildren>
-          <div className={`h-6 sm:h-8 rounded w-12 sm:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center" isChildren>
+          <div className={`h-6 md:h-8 rounded w-12 md:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>전체 공연</div>
         </ThemeDiv>
 
         {/* 전체 사용자 */}
-        <ThemeDiv className="p-3 sm:p-4 rounded-lg text-center" isChildren>
-          <div className={`h-6 sm:h-8 rounded w-12 sm:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center" isChildren>
+          <div className={`h-6 md:h-8 rounded w-12 md:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>전체 사용자</div>
         </ThemeDiv>
 
         {/* 총 예매 */}
-        <ThemeDiv className="p-3 sm:p-4 rounded-lg text-center" isChildren>
-          <div className={`h-6 sm:h-8 rounded w-12 sm:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center" isChildren>
+          <div className={`h-6 md:h-8 rounded w-12 md:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>총 예매</div>
         </ThemeDiv>
 
         {/* 전체 티켓 */}
-        <ThemeDiv className="p-3 sm:p-4 rounded-lg text-center" isChildren>
-          <div className={`h-6 sm:h-8 rounded w-12 sm:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center" isChildren>
+          <div className={`h-6 md:h-8 rounded w-12 md:w-16 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>전체 티켓</div>
         </ThemeDiv>
 
         {/* 총 수익 - 모바일에서는 전체 너비 */}
-        <ThemeDiv className="p-3 sm:p-4 rounded-lg text-center col-span-2 sm:col-span-1 md:col-span-2" isChildren>
-          <div className={`h-6 sm:h-8 rounded w-20 sm:w-24 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
+        <ThemeDiv className="p-3 md:p-4 rounded-lg text-center col-span-2 md:col-span-2" isChildren>
+          <div className={`h-6 md:h-8 rounded w-20 md:w-24 mx-auto mb-2 animate-pulse ${getSkeletonBgColor()}`}></div>
           <div className={`text-xs ${getSkeletonTextColor()}`}>총 수익</div>
         </ThemeDiv>
       </div>

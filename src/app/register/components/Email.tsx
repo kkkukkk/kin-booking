@@ -7,6 +7,7 @@ import { fadeSlideLeft } from "@/types/ui/motionVariants";
 import { Theme } from "@/types/ui/theme";
 import { ThumbUpIcon } from "@/components/icon/ThumbUpIcon";
 import { isValidEmail } from "@/util/validators";
+import { stepHeaderPanelClass, stepHintTextClass } from "@/util/onboardingUi";
 import Input from "@/components/base/Input";
 import clsx from "clsx";
 import Button from "@/components/base/Button";
@@ -251,12 +252,12 @@ const Email = ({
 				variants={fadeSlideLeft}
 				initial="hidden"
 				animate="visible"
-				className="p-2 rounded mt-3 mb-6 backdrop-blur-sm bg-white/10 border border-white/10 shadow-lg"
+				className={stepHeaderPanelClass(theme)}
 			>
 				<div className="mb-3">
 					<AnimatedTextWithIcon fontSize={"text-base"} text={"사용할 이메일을 입력해주세요!"} leftIcon={<MailIcon />} />
 				</div>
-				<div className="text-sm text-gray-600">
+				<div className={stepHintTextClass(theme)}>
 					<AnimatedTextWithIcon fontSize={"text-sm"} text={"입력한 이메일로 가입 인증 메일이 발송돼요!"} delay={0.8} leftIcon={<BulbIcon />} />
 				</div>
 			</motion.div>

@@ -4,82 +4,144 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useSession } from '@/hooks/useSession';
 import useToast from '@/hooks/useToast';
-import { useUserById } from '@/hooks/api/useUsers';
-import { getUserHighestRole } from '@/util/userRole';
-import { UserRoleStatus } from '@/types/model/userRole';
+import { useCurrentUser } from '@/hooks/api/useUsers';
+import { useNeedsOnboarding } from '@/hooks/api/useOnboarding';
+import { isOnboardingAllowedPath, SIGNUP_CHECK_PATH } from '@/constants/onboarding';
 
-const publicPaths = ['/maintenance', '/login', '/register', '/auth/find', '/auth/callback', '/auth/reset-password'];
+/** 비로그인 열람 가능. `/events/:id/reservation` 등은 제외 */
+const isPublicPath = (pathname: string | null | undefined) => {
+	if (!pathname) return false;
+	if (
+		pathname === '/' ||
+		pathname === '/about' ||
+		pathname === '/terms' ||
+		pathname === '/maintenance' ||
+		pathname === '/login' ||
+		pathname === '/auth/find' ||
+		pathname === '/auth/callback' ||
+		pathname === '/auth/reset-password'
+	) {
+		return true;
+	}
+	if (pathname.startsWith('/auth/')) return true;
+	// 공연 목록·상세만 공개 (예매는 로그인 필요)
+	if (pathname === '/events' || /^\/events\/[^/]+$/.test(pathname)) return true;
+	return false;
+};
 
 const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	const pathname = usePathname();
 	const router = useRouter();
-	const { loading, isLoggedIn, session } = useSession();
+	const { loading, isLoggedIn } = useSession();
 	const { showToast } = useToast();
 	const searchParams = useSearchParams();
-	const isLoggedOut = searchParams.get('loggedOut') === '1';
+	const pathIsPublic = isPublicPath(pathname);
+	// ?loggedOut=1 예외는 로그아웃 직후 랜딩하는 /login 공개 경로에만 한정 (보호 경로·온보딩 가드 우회 차단)
+	const isLoggedOut = pathname === '/login' && searchParams.get('loggedOut') === '1';
 	const isLoggingOut = typeof window !== 'undefined' && localStorage.getItem('isLoggingOut') === '1';
 
 	const [ready, setReady] = useState(false);
 
-	// 관리자 페이지 경로 확인
 	const isAdminPath = pathname?.startsWith('/admin');
-	// 사용자 정보 조회 (권한 확인용)
-	const { data: user, isLoading: userLoading } = useUserById(session?.user?.id || '');
+	const {
+		needsOnboarding,
+		isLoading: onboardingLoading,
+		isError: onboardingError,
+		refetch: refetchOnboarding,
+	} = useNeedsOnboarding(
+		isLoggedIn && !isLoggingOut && !isLoggedOut,
+	);
+	const { data: user, isLoading: userLoading } = useCurrentUser();
 
-	// 관리자 페이지 접근 시 권한 체크
-	useEffect(() => {
-		if (isAdminPath && isLoggedIn && !userLoading && user) {
-			const userRole = getUserHighestRole(user);
-			if (userRole === UserRoleStatus.User) {
-				showToast({
-					message: '관리자 권한이 필요합니다.',
-					iconType: 'error',
-					autoCloseTime: 3000,
-				});
-				// toast 알림 용 시간 지연
-				setTimeout(() => {
-					router.replace('/');
-				}, 100);
-			}
-		}
-	}, [isAdminPath, isLoggedIn, userLoading, user, showToast, router]);
-
-	// 로그인 상태 및 공용 경로 처리
 	useEffect(() => {
 		if (!loading) {
-			// 로그아웃 중이거나 로그아웃된 상태라면 즉시 ready로 설정
 			if (isLoggingOut || isLoggedOut) {
 				setReady(true);
 				return;
 			}
 
-			// 로그인하지 않은 상태에서 보호된 페이지 접근 시
-			if (!isLoggedIn && !publicPaths.includes(pathname)) {
+			if (!isLoggedIn && pathname === '/register') {
 				showToast({
-					message: '접근 정보가 없거나 만료되었습니다. 이용을 원하시면 로그인해주세요.',
-					iconType: 'error',
-					autoCloseTime: 3000,
+					// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
+					// message: '이메일 회원가입은 종료됐어요. 카카오 또는 구글로 시작해주세요.',
+					message: '이메일 회원가입은 종료됐어요. 카카오로 시작해주세요.',
+					iconType: 'warning',
+					autoCloseTime: 4000,
 				});
-				// toast 알림 용 시간 지연
 				setTimeout(() => {
 					router.replace('/login');
 				}, 100);
-			} else {
-				setReady(true);
+				return;
 			}
-		}
-	}, [loading, isLoggedIn, pathname, router, showToast, isLoggedOut, isLoggingOut]);
 
-	// 로그아웃 중이거나 공용 경로라면 즉시 렌더링
+			if (!isLoggedIn && pathname?.startsWith('/signup')) {
+				showToast({
+					message: '로그인 후 이용할 수 있어요.',
+					iconType: 'error',
+					autoCloseTime: 3000,
+				});
+				setTimeout(() => {
+					router.replace('/login');
+				}, 100);
+				return;
+			}
+
+			if (!isLoggedIn && !pathIsPublic) {
+				showToast({
+					message: '접근 정보가 없거나 만료됐어요. 이용을 원하시면 로그인해주세요.',
+					iconType: 'error',
+					autoCloseTime: 3000,
+				});
+				setTimeout(() => {
+					router.replace('/login');
+				}, 100);
+				return;
+			}
+
+			setReady(true);
+		}
+	}, [loading, isLoggedIn, pathname, pathIsPublic, router, showToast, isLoggedOut, isLoggingOut]);
+
+	useEffect(() => {
+		if (loading || onboardingLoading || onboardingError || !isLoggedIn || isLoggingOut || isLoggedOut) return;
+		if (!pathname || isOnboardingAllowedPath(pathname)) return;
+
+		if (needsOnboarding) {
+			router.replace(SIGNUP_CHECK_PATH);
+		}
+	}, [loading, onboardingLoading, onboardingError, isLoggedIn, needsOnboarding, pathname, router, isLoggingOut, isLoggedOut]);
+
 	if (isLoggingOut || isLoggedOut) return <>{children}</>;
 
-	// 관리자 페이지 접근 시 권한 체크 완료 전까지 렌더링 차단
-	if (isAdminPath) {
-		if (!isLoggedIn || userLoading || !user || getUserHighestRole(user) === UserRoleStatus.User) return null;
+	// 온보딩 상태 조회 실패 시 fail-closed: 보호 경로 통과 차단
+	if (isLoggedIn && onboardingError && pathname && !pathIsPublic && !isOnboardingAllowedPath(pathname)) {
+		return (
+			<div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4 text-center">
+				<p className="text-sm text-gray-300">계정 상태를 확인하지 못했어요. 잠시 후 다시 시도해주세요.</p>
+				<button
+					type="button"
+					onClick={() => refetchOnboarding()}
+					className="px-4 py-2 rounded-md border border-gray-500 text-sm hover:bg-gray-500/10"
+				>
+					다시 시도
+				</button>
+			</div>
+		);
 	}
 
-	// 보호된 페이지 접근 시 준비가 완료되지 않았다면 렌더링 차단
-	if (!ready && !publicPaths.includes(pathname)) return null;
+	if (isAdminPath) {
+		// 로그인한 일반 사용자(USER)도 여기서 막지 않는다: /admin 레이아웃의 AdminAccessGuard가 '권한 없음' 화면을 보여준다.
+		// 비로그인은 위 effect가 /login으로 보낸다.
+		if (!isLoggedIn || onboardingLoading || onboardingError || needsOnboarding || userLoading || !user) {
+			return null;
+		}
+	}
+
+	if (isLoggedIn && onboardingLoading && pathname && !isOnboardingAllowedPath(pathname)) return null;
+
+	if (isLoggedIn && needsOnboarding && pathname && !isOnboardingAllowedPath(pathname)) return null;
+
+	if (!ready && !pathIsPublic && !pathname?.startsWith('/signup')) return null;
 
 	return <>{children}</>;
 };

@@ -9,10 +9,10 @@ import { formatPhoneNumber } from '@/util/phoneNumber';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/base/Button';
 import { User } from '@/types/model/user';
-import dayjs from 'dayjs';
 import clsx from 'clsx';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ProfileTabProps {
 	user: User;
@@ -96,7 +96,7 @@ const ProfileTab = ({ user }: ProfileTabProps) => {
 	return (
 		<ThemeDiv className="p-6 rounded" isChildren>
 			<div className={"flex justify-between items-start w-full mb-6"}>
-				<h3 className="text-lg sm:text-xl font-semibold">프로필</h3>
+				<h3 className="text-lg md:text-xl font-semibold">프로필</h3>
 				<div className="flex gap-2 items-center">
 					<Button
 						theme="dark"
@@ -133,7 +133,7 @@ const ProfileTab = ({ user }: ProfileTabProps) => {
 				</div>
 				<div className="flex justify-between items-center py-2 border-b border-gray-200">
 					<span className="font-medium opacity-70">가입일</span>
-					<span>{dayjs(user.registerDate).format('YYYY년 MM월 DD일')}</span>
+					<span>{formatKst(user.registerDate, 'YYYY년 MM월 DD일')}</span>
 				</div>
 				<div className="flex justify-between items-center py-2">
 					<span className="font-medium opacity-70">공연정보 수신</span>

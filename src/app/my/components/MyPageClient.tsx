@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
-import { useSession } from '@/hooks/useSession';
 import useToast from '@/hooks/useToast';
 import { useAlert } from '@/providers/AlertProvider';
 import { useUserById } from '@/hooks/api/useUsers';
+import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useLogout } from '@/hooks/api/useAuth';
 import { useTeamMemberById } from '@/hooks/api/useTeamMembers';
 import Button from '@/components/base/Button';
@@ -27,14 +27,14 @@ import TicketsTab from '@/app/my/components/tabs/TicketsTab';
 import FriendsTab from '@/app/my/components/tabs/FriendsTab';
 import TeamTab from '@/app/my/components/tabs/TeamTab';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 // 탭 타입
 type MyPageTab = 'profile' | 'reservations' | 'tickets' | 'friends' | 'team';
 
 const MyPageClient = () => {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
-	const { session } = useSession();
+	const { appUserId, isLoading: appUserIdLoading } = useAppUserId();
 	const { showToast } = useToast();
 	const { showAlert } = useAlert();
 	const router = useRouter();
@@ -51,15 +51,15 @@ const MyPageClient = () => {
 		}
 	}, [searchParams]);
 
-	// 사용자 정보 조회
-	const { data: user, isLoading: userLoading } = useUserById(session?.user?.id || '');
+	// 사용자 정보 조회 (매핑된 canonical user id)
+	const { data: user, isLoading: userLoading } = useUserById(appUserId ?? '');
 	// 멤버 정보 조회
-	const { data: teamMember, isLoading: teamMemberLoading } = useTeamMemberById(session?.user?.id || '');
+	const { data: teamMember, isLoading: teamMemberLoading } = useTeamMemberById(appUserId ?? '');
 
 	// 사용자 권한 정보
 	const userRole = getUserHighestRole(user || null);
 
-	const isLoading = userLoading || teamMemberLoading;
+	const isLoading = appUserIdLoading || userLoading || teamMemberLoading;
 
 	// 로그아웃 처리
 	const handleLogout = async () => {
@@ -198,7 +198,7 @@ const MyPageClient = () => {
 					<div className="flex items-center gap-6">
 						<div className="flex-1">
 							<div className="flex items-center gap-3 mb-2">
-								<h2 className="text-lg sm:text-xl font-bold">
+								<h2 className="text-lg md:text-xl font-bold">
 									{user?.name || '사용자'}
 								</h2>
 								<StatusBadge
@@ -219,7 +219,7 @@ const MyPageClient = () => {
 								"text-xs md:text-sm",
 								theme === 'normal' ? 'text-gray-500' : 'text-gray-400'
 							)}>
-								{user?.registerDate ? dayjs(user.registerDate).format('YYYY년 MM월 DD일') : '알 수 없음'} 가입
+								{user?.registerDate ? formatKst(user.registerDate, 'YYYY년 MM월 DD일') : '알 수 없음'} 가입
 							</p>
 						</div>
 					</div>

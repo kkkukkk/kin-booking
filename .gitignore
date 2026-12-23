@@ -25,6 +25,11 @@ Thumbs.db
 .env.development.local
 .env.test.local
 .env.production.local
+.env.staging
+.env.prod
+.env*.bak
+# next build/start 가 자동 로드하므로 이 이름은 쓰지 말 것. 무시만 하고 파일을 만들지 말 것.
+.env.production
 
 # TypeScript
 *.tsbuildinfo

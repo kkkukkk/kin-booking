@@ -7,9 +7,9 @@ import UserInfo from '@/components/user/UserInfo';
 import { FriendWithUser } from '@/types/dto/friends';
 import { TicketWithEventDto } from '@/types/dto/ticket';
 import { Theme } from '@/types/ui/theme';
-import dayjs from 'dayjs';
 import clsx from 'clsx';
 import { useAlert } from '@/providers/AlertProvider';
+import { formatKst } from '@/util/kstDateTime';
 
 interface ConfirmationStepProps {
   selectedFriend: FriendWithUser | undefined;
@@ -37,13 +37,12 @@ const ConfirmationStep = ({
   const eventInfo = targetTickets[0]?.event;
 
   const formatEventDate = (dateString: string) => {
-    const date = dayjs(dateString);
     return {
-      full: date.format('YYYY년 M월 D일 dddd'),
-      time: date.format('HH:mm'),
-      short: date.format('M월 D일'),
-      detailed: date.format('YYYY년 M월 D일'),
-      weekday: date.format('ddd')
+      full: formatKst(dateString, 'YYYY년 M월 D일 dddd'),
+      time: formatKst(dateString, 'HH:mm'),
+      short: formatKst(dateString, 'M월 D일'),
+      detailed: formatKst(dateString, 'YYYY년 M월 D일'),
+      weekday: formatKst(dateString, 'ddd')
     };
   };
 

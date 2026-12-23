@@ -8,6 +8,7 @@ import { AlertProvider } from "@/providers/AlertProvider";
 import { SpinnerProvider } from "@/providers/SpinnerProvider";
 import { SessionProvider } from "@/providers/SessionProvider";
 import QueryProvider from "./QueryProvider";
+import AuthQuerySync from "./AuthQuerySync";
 
 const AppProviders = ({ children }: { children: React.ReactNode }) => {
 	return (
@@ -19,7 +20,10 @@ const AppProviders = ({ children }: { children: React.ReactNode }) => {
 				<SessionProvider>
 					<AlertProvider>
 						<SpinnerProvider>
-							<QueryProvider>{children}</QueryProvider>
+							<QueryProvider>
+								<AuthQuerySync />
+								{children}
+							</QueryProvider>
 						</SpinnerProvider>
 					</AlertProvider>
 				</SessionProvider>

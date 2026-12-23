@@ -18,7 +18,7 @@ import UserInfo from '@/components/user/UserInfo';
 import { useAlert } from '@/providers/AlertProvider';
 import clsx from 'clsx';
 import {FriendWithUser} from "@/types/dto/friends";
-import dayjs from 'dayjs';
+import { formatKst } from '@/util/kstDateTime';
 
 type RequestTab = 'received' | 'sent';
 
@@ -176,11 +176,12 @@ const FriendRequests = () => {
       <div className="flex gap-2">
         <Button
           onClick={() => setActiveTab('received')}
-          theme={theme === "normal" ? "dark" : theme}
-          light={activeTab !== 'received'}
-          padding="py-0.5"
-          fontSize='text-xs sm:text-sm'
-          className="flex-1 font-semibold"
+          theme={theme}
+          reverse={theme === 'normal'}
+          light={true}
+          padding="px-3 md:px-4"
+          fontSize="text-sm"
+          className="flex-1 min-h-11 font-semibold"
           on={activeTab === 'received'}
           neonVariant={NEON_VARIANTS.BLUE}
         >
@@ -188,11 +189,12 @@ const FriendRequests = () => {
         </Button>
         <Button
           onClick={() => setActiveTab('sent')}
-          theme={theme === "normal" ? "dark" : theme}
-          light={activeTab !== 'sent'}
-          padding="py-0.5"
-          fontSize='text-xs sm:text-sm'
-          className="flex-1 font-semibold"
+          theme={theme}
+          reverse={theme === 'normal'}
+          light={true}
+          padding="px-3 md:px-4"
+          fontSize="text-sm"
+          className="flex-1 min-h-11 font-semibold"
           on={activeTab === 'sent'}
           neonVariant={NEON_VARIANTS.BLUE}
         >
@@ -203,7 +205,7 @@ const FriendRequests = () => {
       {/* 요청 목록 */}
       {!requests || requests.length === 0 ? (
         <div className="text-center">
-          <div className="mt-8 mb-6 mb:mt-12">
+          <div className="my-6">
             <div className="relative mx-auto w-24 h-24">
               {/* 아이콘 배경 */}
               <div className={clsx(
@@ -234,7 +236,7 @@ const FriendRequests = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {requests.map((request) => (
             <ThemeDiv 
               key={request.id} 
@@ -243,12 +245,17 @@ const FriendRequests = () => {
               )} 
               isChildren
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className={clsx(
+                "flex gap-3",
+                activeTab === 'received'
+                  ? "flex-col md:flex-row md:items-center md:justify-between"
+                  : "items-center justify-between"
+              )}>
                 {/* 사용자 정보 */}
                 <UserInfo
                   name={request.counterpartName}
                   email={request.counterpartEmail}
-                  subtitle={`${dayjs(request.createdAt).format('YYYY.MM.DD.')} 요청`}
+                  subtitle={`${formatKst(request.createdAt, 'YYYY.MM.DD')} 요청`}
                   theme={theme}
                   avatarSize="md"
                   maskEmail={true}
@@ -266,15 +273,18 @@ const FriendRequests = () => {
                 />
 
                 {/* 액션 버튼 */}
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className={clsx(
+                  "flex items-center gap-2 flex-shrink-0",
+                  activeTab === 'received' && "justify-end"
+                )}>
                   {activeTab === 'received' ? (
                     // 받은 요청: 수락/거절 버튼
-                    <div className="flex gap-1">
+                    <div className="flex gap-2">
                       <Button
                         onClick={() => handleRespond(request.id, FriendStatus.Accepted)}
                         theme="dark"
-                        fontSize='text-xs'
-                        padding="px-2 py-1"
+                        fontSize="text-sm"
+                        padding="min-h-11 md:min-h-9 px-3 py-0"
                         className="bg-green-500 hover:bg-green-600 whitespace-nowrap font-semibold"
                         disabled={isResponding}
                       >
@@ -283,8 +293,8 @@ const FriendRequests = () => {
                       <Button
                         onClick={() => handleRespond(request.id, FriendStatus.Rejected)}
                         theme="dark"
-                        fontSize='text-xs'
-                        padding="px-2 py-1"
+                        fontSize="text-sm"
+                        padding="min-h-11 md:min-h-9 px-3 py-0"
                         className="bg-red-500 hover:bg-red-600 whitespace-nowrap font-semibold"
                         disabled={isResponding}
                       >
@@ -297,8 +307,8 @@ const FriendRequests = () => {
                       <Button
                         onClick={() => handleCancel(request.id, request.status)}
                         theme="dark"
-                        fontSize='text-xs'
-                        padding="px-2 py-1"
+                        fontSize="text-sm"
+                        padding="min-h-11 md:min-h-9 px-3 py-0"
                         className="bg-gray-500 hover:bg-gray-600 whitespace-nowrap font-semibold"
                         disabled={isDeleting}
                       >
@@ -308,8 +318,8 @@ const FriendRequests = () => {
                       <Button
                         onClick={() => handleCancel(request.id, request.status)}
                         theme="dark"
-                        fontSize='text-xs'
-                        padding="px-2 py-1"
+                        fontSize="text-sm"
+                        padding="min-h-11 md:min-h-9 px-3 py-0"
                         className="bg-red-500 hover:bg-red-600 whitespace-nowrap font-semibold"
                         disabled={isDeleting}
                       >

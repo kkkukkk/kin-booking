@@ -41,6 +41,13 @@ const EventDetailClient = () => {
 			hideSpinner();
 		}
 		prevIsLoading.current = isLoading;
+
+		return () => {
+			if (prevIsLoading.current) {
+				hideSpinner();
+				prevIsLoading.current = false;
+			}
+		};
 	}, [isLoading, showSpinner, hideSpinner]);
 
 	useEffect(() => {

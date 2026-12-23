@@ -183,15 +183,10 @@ export const fetchUserById = async (userId: string): Promise<UserWithRoles | nul
 		`)
 		.eq('id', userId)
 		.eq('status', 'active')
-		.single();
+		.maybeSingle();
 
-	if (error) {
-		// 사용자가 존재하지 않는 경우
-		if (error.code === 'PGRST116') {
-			return null;
-		}
-		throw error;
-	}
+	if (error) throw error;
+	if (!data) return null;
 	
 	return toCamelCaseKeys<UserWithRoles>(data);
 };

@@ -22,12 +22,15 @@ export const useCreateRefundRequestMapping = () => {
 export const useRefundRequestMappingByReservation = (
   reservationId: string,
   userId: string,
-  eventId: string
+  eventId: string,
+  isTransferred: boolean,
+  /** false면 조회하지 않는다 (예: 환불계좌 모달을 열었을 때만 조회) */
+  enabled: boolean = true
 ) => {
   return useQuery({
-    queryKey: ['refundRequestMapping', 'reservation', reservationId, userId, eventId],
-    queryFn: () => getRefundRequestMappingByReservation(reservationId, userId, eventId),
-    enabled: !!reservationId && !!userId && !!eventId,
+    queryKey: ['refundRequestMapping', 'reservation', reservationId, userId, eventId, isTransferred],
+    queryFn: () => getRefundRequestMappingByReservation(reservationId, userId, eventId, isTransferred),
+    enabled: enabled && !!reservationId && !!userId && !!eventId,
     retry: 1,
     retryDelay: 1000,
     staleTime: 5 * 60 * 1000,
