@@ -78,28 +78,36 @@ const LoginClient = () => {
 		prevAuthPending.current = authPending;
 	}, [authPending, showSpinner, hideSpinner]);
 
+	const sessionRef = useRef(session);
+	sessionRef.current = session;
+	const sessionKey = session ? session.access_token || session.user.id : null;
+
 	useEffect(() => {
 		if (loading) return;
-		if (!session) {
+		if (!sessionKey) {
 			resolvedSessionKeyRef.current = null;
 			return;
 		}
 
-		const sessionKey = session.access_token || session.user.id;
 		if (resolvedSessionKeyRef.current === sessionKey) return;
+		const currentSession = sessionRef.current;
+		if (!currentSession) return;
 		resolvedSessionKeyRef.current = sessionKey;
 
+		// settled: 요청이 성공/실패로 끝났으면 true. cleanup으로 취소만 된 경우 false로 남아 가드를 되돌린다.
 		let cancelled = false;
+		let settled = false;
 		setRedirecting(true);
 
-		resolvePostLoginPath(session)
+		resolvePostLoginPath(currentSession)
 			.then((path) => {
-				if (!cancelled) {
-					router.replace(path);
-				}
+				if (cancelled) return;
+				settled = true;
+				router.replace(path);
 			})
 			.catch((error) => {
 				if (cancelled) return;
+				settled = true;
 				setRedirecting(false);
 				const message = error instanceof Error ? error.message : '';
 				showToast({
@@ -114,8 +122,14 @@ const LoginClient = () => {
 
 		return () => {
 			cancelled = true;
+			// Strict Mode 재마운트 등으로 결과가 반영되기 전에 정리되면 가드와 redirecting을 되돌려 빈 화면에 멈추지 않게 한다.
+			// 실제 실패로 끝난 경우(settled)는 가드를 유지해 무한 RPC 루프를 막는다.
+			if (!settled && resolvedSessionKeyRef.current === sessionKey) {
+				resolvedSessionKeyRef.current = null;
+				setRedirecting(false);
+			}
 		};
-	}, [loading, session, router, showToast]);
+	}, [loading, sessionKey, router, showToast]);
 
 	if (loading || redirecting) {
 		return null;
