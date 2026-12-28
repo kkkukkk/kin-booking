@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
@@ -14,8 +14,9 @@ import InputWithPasswordToggle from "@/components/base/InputWithPasswordToggle";
 import AnimatedText from "@/components/base/AnimatedText";
 import useToast from "@/hooks/useToast";
 import useSourceValidation from "@/hooks/useSourceValidation";
+import { isRecoveryHashInUrl, isRecoverySessionActive, markRecoverySession, signOutRecoverySession } from "@/util/recoverySession";
 
-const ResetPassword = () => {
+const ResetPasswordContent = () => {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
 	const [password, setPassword] = useState('');
 	const [confirmPassword, setConfirmPassword] = useState('');
@@ -27,6 +28,8 @@ const ResetPassword = () => {
 	const router = useRouter();
 	const pathname = usePathname();
 	const initialPathRef = useRef(pathname);
+	const searchParams = useSearchParams();
+	const skipLogout = searchParams.get('logout') === 'false';
 
 	// url source 포함 여부 체크
 	useSourceValidation('password');
@@ -62,9 +65,20 @@ const ResetPassword = () => {
 					autoCloseTime: 5000,
 				});
 				setIsPasswordChanged(true);
-				await supabase.auth.signOut();
-				router.push('/login');
+				// 로그아웃 실패 시 1회 재시도. 성공하면 recovery 표시도 함께 지운다.
+				const signedOut = await signOutRecoverySession(() => supabase.auth.signOut());
+				if (!signedOut) {
+					// 로그아웃하지 못했으면 recovery 표시를 남겨, 다른 화면에서 다시 로그아웃을 시도하게 한다.
+					showToast({
+						message: '로그아웃을 완료하지 못했어요. 브라우저를 새로고침하거나 다시 시도해주세요.',
+						iconType: 'error',
+						autoCloseTime: 5000,
+					});
+					return;
+				}
+				router.replace('/login?loggedOut=1');
 			} else {
+				console.error('비밀번호 변경 실패:', error.message);
 				if (error.message?.includes('different from the old password')) {
 					showToast({
 						message: '기존 비밀번호와 다른 비밀번호를 사용해주세요!',
@@ -73,7 +87,7 @@ const ResetPassword = () => {
 					});
 				} else {
 					showToast({
-						message: `비밀번호 변경에 실패했어요: ${error.message}`,
+						message: '비밀번호 변경에 실패했어요. 잠시 후 다시 시도해주세요.',
 						iconType: 'warning',
 						autoCloseTime: 3000,
 					});
@@ -84,8 +98,20 @@ const ResetPassword = () => {
 		}
 	}
 
+	// recovery 링크로 들어왔는지 표시 (시작 시점 캡처가 놓친 경우 대비)
+	useEffect(() => {
+		if (isRecoveryHashInUrl()) {
+			markRecoverySession();
+		}
+	}, []);
+
+	// recovery 세션일 때만, 비밀번호를 바꾸지 않고 이탈·새로고침하면 로그아웃한다.
+	// 프로필에서 들어온 경우(logout=false)나 일반 로그인 세션은 로그아웃하지 않는다.
+	const shouldLogoutOnLeave = () => !skipLogout && isRecoverySessionActive();
+
 	const handleLogout = async () => {
-		await supabase.auth.signOut();
+		if (!shouldLogoutOnLeave()) return;
+		await signOutRecoverySession(() => supabase.auth.signOut());
 	};
 
 	useEffect(() => {
@@ -94,18 +120,19 @@ const ResetPassword = () => {
 
 		// 새로고침/브라우저 닫기
 		const handleBeforeUnload = () => {
-			handleLogout();
+			void handleLogout();
 		};
-		
+
 		window.addEventListener('beforeunload', handleBeforeUnload);
 
 		// URL 변경 감지 (페이지 이동)
 		if (initialPathRef.current !== pathname) {
-			handleLogout();
+			void handleLogout();
 		}
 
-		return () => window.removeEventListener('beforeunload', handleLogout);
-	}, [pathname, isPasswordChanged]);
+		return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [pathname, isPasswordChanged, skipLogout]);
 
 	useEffect(() => {
 		const passwordValid = isValidPassword(password);
@@ -155,6 +182,7 @@ const ResetPassword = () => {
 				>
 					<InputWithPasswordToggle
 						type={"password"}
+						autoComplete="new-password"
 						name={"password"}
 						placeholder={"비밀번호를 입력해주세요."}
 						theme={theme}
@@ -164,6 +192,7 @@ const ResetPassword = () => {
 					/>
 					<InputWithPasswordToggle
 						type={"password"}
+						autoComplete="new-password"
 						name={"confirmPassword"}
 						placeholder={"동일한 비밀번호를 입력해주세요."}
 						theme={theme}
@@ -201,5 +230,12 @@ const ResetPassword = () => {
 		</Card>
 	);
 };
+
+
+const ResetPassword = () => (
+	<Suspense fallback={null}>
+		<ResetPasswordContent />
+	</Suspense>
+);
 
 export default ResetPassword;

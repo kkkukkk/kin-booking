@@ -9,6 +9,7 @@ import Button from '@/components/base/Button';
 import { RefundAccount } from '@/types/model/refundAccount';
 import useToast from '@/hooks/useToast';
 import { SHARED_REFUND_ACCOUNT_NOTICE } from '@/util/refundAccountNotice';
+import clsx from 'clsx';
 
 export interface RefundAccountModalProps {
 	isOpen: boolean;
@@ -168,14 +169,29 @@ export const RefundAccountModal = ({
 					{isNewAccount ? (
 						// 새 계좌 입력
 						<div className="space-y-3">
-							<div className="p-4 rounded-lg bg-gray-50 border border-gray-200">
+							<div className={clsx(
+								"p-4 rounded-lg border",
+								theme === "normal" ? "bg-gray-50 border-gray-200" :
+									theme === "dark" ? "bg-gray-800 border-gray-600" :
+										"bg-gray-900/80 border-[var(--neon-cyan)]/50"
+							)}>
 								<div className="flex items-center space-x-2 mb-3">
 									<div className="w-2 h-2 bg-green-500 rounded-full"></div>
-									<span className="text-sm font-medium text-gray-700">새 계좌 입력</span>
+									<span className={clsx(
+									"text-sm font-medium",
+									theme === "normal" ? "text-gray-700" :
+										theme === "dark" ? "text-gray-200" :
+											"text-cyan-100"
+								)}>새 계좌 입력</span>
 								</div>
 								<div className="space-y-3">
 									<div>
-										<label className="block text-sm font-medium mb-2 text-gray-700">은행명</label>
+										<label className={clsx(
+									"block text-sm font-medium mb-2",
+									theme === "normal" ? "text-gray-700" :
+										theme === "dark" ? "text-gray-200" :
+											"text-cyan-100"
+								)}>은행명</label>
 										<Input
 											value={bankName}
 											onChange={(e) => setBankName(e.target.value)}
@@ -184,7 +200,12 @@ export const RefundAccountModal = ({
 										/>
 									</div>
 									<div>
-										<label className="block text-sm font-medium mb-2 text-gray-700">계좌번호</label>
+										<label className={clsx(
+									"block text-sm font-medium mb-2",
+									theme === "normal" ? "text-gray-700" :
+										theme === "dark" ? "text-gray-200" :
+											"text-cyan-100"
+								)}>계좌번호</label>
 										<Input
 											value={accountNumber}
 											onChange={(e) => setAccountNumber(e.target.value)}
@@ -193,7 +214,12 @@ export const RefundAccountModal = ({
 										/>
 									</div>
 									<div>
-										<label className="block text-sm font-medium mb-2 text-gray-700">예금주</label>
+										<label className={clsx(
+									"block text-sm font-medium mb-2",
+									theme === "normal" ? "text-gray-700" :
+										theme === "dark" ? "text-gray-200" :
+											"text-cyan-100"
+								)}>예금주</label>
 										<Input
 											value={accountHolder}
 											onChange={(e) => setAccountHolder(e.target.value)}

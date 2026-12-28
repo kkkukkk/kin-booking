@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { useTransferTicketsByReservation, useTicketsWithEventByOwnerId } from '@/hooks/api/useTickets';
 import { useEventById } from '@/hooks/api/useEvents';
@@ -32,6 +32,17 @@ const TransferClient = () => {
   const [transferCount, setTransferCount] = useState<number>(1);
   const [transferReason, setTransferReason] = useState<string>('');
   const [currentStep, setCurrentStep] = useState<'friend' | 'count' | 'confirm'>('friend');
+  // 양도 성공 후 티켓 탭으로 이동하기 전까지 완료 상태 유지
+  const [isTransferDone, setIsTransferDone] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   // 데이터 조회
   const { data: friends, isLoading: friendsLoading } = useFriends();
@@ -74,6 +85,7 @@ const TransferClient = () => {
 
   // 양도 실행
   const handleTransfer = async () => {
+    if (isTransferDone || isTransferring) return;
     if (!appUserId || !selectedFriendId || !reservationId || !eventId) return;
 
     // 실제 양도할 티켓 수 확인
@@ -91,8 +103,9 @@ const TransferClient = () => {
       reason: transferReason || null
     }, {
       onSuccess: () => {
-        // 양도 성공 후 잠시 대기 후 마이페이지로 이동
-        setTimeout(() => {
+        // 양도 성공 후 이동할 때까지 완료 상태를 유지해 중복 제출을 막음
+        setIsTransferDone(true);
+        redirectTimerRef.current = setTimeout(() => {
           router.push('/my?tab=tickets');
         }, 1500); // 1.5초 후 이동
       }
@@ -136,7 +149,7 @@ const TransferClient = () => {
     ticket.status === 'active'
   ) || [];
 
-  if (targetTickets.length === 0) {
+  if (targetTickets.length === 0 && !isTransferDone) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <ThemeDiv className="p-6 text-center rounded-lg" isChildren>
@@ -235,6 +248,7 @@ const TransferClient = () => {
                 onTransfer={handleTransfer}
                 onBack={handleBack}
                 isTransferring={isTransferring}
+                isTransferDone={isTransferDone}
                 theme={theme}
               />
             </motion.div>

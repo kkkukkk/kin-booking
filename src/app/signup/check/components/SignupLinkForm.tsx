@@ -70,6 +70,8 @@ const SignupLinkForm = ({
 			</p>
 			<Input
 				placeholder="가입 이메일"
+				type="email"
+				autoComplete="email"
 				name="link-email"
 				fontSize="text-base"
 				theme={theme}

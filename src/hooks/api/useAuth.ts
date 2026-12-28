@@ -3,12 +3,17 @@ import { useMutation } from '@tanstack/react-query';
 // import { login, logout, register, signInWithGoogle, signInWithKakao } from '@/api/auth';
 import { login, logout, register, signInWithKakao } from '@/api/auth';
 import useToast from '@/hooks/useToast';
+import { clearRecoverySession } from '@/util/recoverySession';
 
 export const useLogin = () => {
 	const { showToast } = useToast();
 
 	return useMutation({
 		mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
+		onSuccess: () => {
+			// 일반 이메일 로그인이 끝났으면 남아 있을 수 있는 recovery 표시를 정리한다.
+			clearRecoverySession();
+		},
 		onError: (error: Error) => {
 			// supabase 사용으로 메세지에 의존하여 분기 처리
 			if (error.message === "Invalid login credentials") {

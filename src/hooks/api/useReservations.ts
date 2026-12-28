@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import useToast from "@/hooks/useToast";
 import { Reservation } from "@/types/model/reservation";
 import { CreateReservationDto, FetchReservationDto } from "@/types/dto/reservation";
 import { createReservation, fetchReservation, fetchReservationWithEvent, cancelPendingReservation, approveReservation, confirmReservationWithPayment } from "@/api/reservation";
@@ -79,10 +80,15 @@ export const useReservationsByUserId = (userId: string) => {
 // 대기중 예매 취소
 export const useCancelPendingReservation = () => {
 	const queryClient = useQueryClient();
+	const { showToast } = useToast();
 	return useMutation({
 		mutationFn: cancelPendingReservation,
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['reservations'] });
+			showToast({ message: '예매 신청을 취소했어요', iconType: 'success', autoCloseTime: 3000 });
+		},
+		onError: () => {
+			showToast({ message: '취소하지 못했어요. 잠시 후 다시 시도해 주세요', iconType: 'error', autoCloseTime: 3000 });
 		},
 	});
 };

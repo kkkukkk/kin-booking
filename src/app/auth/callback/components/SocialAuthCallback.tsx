@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { resolvePostLoginPath } from '@/api/onboarding';
 import useToast from '@/hooks/useToast';
 import { resolveRedirectAfterLogin } from '@/util/postLoginRedirect';
+import { clearRecoverySession } from '@/util/recoverySession';
 
 interface SocialAuthCallbackProps {
 	providerLabel: string;
@@ -22,6 +23,8 @@ const SocialAuthCallback = ({ providerLabel }: SocialAuthCallbackProps) => {
 		const completeLogin = async (session: Session) => {
 			if (finished) return;
 			finished = true;
+			// 소셜 로그인이 끝났으면 남아 있을 수 있는 recovery 표시를 정리한다.
+			clearRecoverySession();
 
 			try {
 				const nextPath = await resolvePostLoginPath(session);

@@ -150,6 +150,7 @@ const PhoneNumber = ({
 				<div className="flex items-center space-x-3 w-full">
 					<Input
 						type={"tel"}
+						inputMode="numeric"
 						name={"phoneNumber"}
 						placeholder={"핸드폰 번호를 입력해주세요."}
 						theme={theme}
