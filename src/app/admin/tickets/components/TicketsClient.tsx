@@ -20,10 +20,14 @@ import ExcelExportModal from './ExcelExportModal';
 import useToast from '@/hooks/useToast';
 import { getPermissionErrorMessage } from '@/util/permissionError';
 import { formatKst } from '@/util/kstDateTime';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
 
 const TicketsClient = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
   const { showToast } = useToast();
+  // 환불(취소 승인)은 MASTER/MANAGER만. 역할 조회 중에는 허용하지 않는다.
+  const { isLoading: authLoading, isMasterOrManager } = useAdminAuth();
+  const canRefund = !authLoading && isMasterOrManager;
   
   // 필터 상태 (검색 제거)
   const [searchParams, setSearchParams] = useState({
@@ -136,6 +140,7 @@ const TicketsClient = () => {
   };
 
   const handleRefundSuccess = async () => {
+    if (!canRefund) return;
     if (!refundModalState.ticketGroup) return;
 
     // 티켓 취소 승인 처리
@@ -173,7 +178,7 @@ const TicketsClient = () => {
     ),
     actionButton: (
       <>
-        {group.status === 'cancel_requested' && (
+        {group.status === 'cancel_requested' && canRefund && (
           <Button
             theme="dark"
             padding="px-3 py-1"
@@ -192,6 +197,7 @@ const TicketsClient = () => {
 
   // 취소 승인 핸들러
   const handleApproveCancelRequest = async (group: TicketGroupDto) => {
+    if (!canRefund) return;
     // 환불 정보 입력 모달 표시
     setRefundModalState({
       isOpen: true,
@@ -252,7 +258,7 @@ const TicketsClient = () => {
       header: '액션',
       render: (item: TicketGroupDto) => (
         <div className="flex gap-2">
-          {item.status === 'cancel_requested' && (
+          {item.status === 'cancel_requested' && canRefund && (
             <Button
               theme="dark"
               padding="px-3 py-1"
@@ -391,7 +397,7 @@ const TicketsClient = () => {
       </div>
 
       {/* 환불 정보 입력 모달 */}
-      {refundModalState.ticketGroup && (
+      {refundModalState.ticketGroup && canRefund && (
         <RefundInfoModal
           isOpen={refundModalState.isOpen}
           onClose={handleRefundModalClose}

@@ -8,7 +8,7 @@ import { RootState } from "@/redux/store";
 import { useKakaoLogin, useLogin } from "@/hooks/api/useAuth";
 import { useLoginImages } from "@/hooks/api/useImages";
 import { useSpinner } from "@/hooks/useSpinner";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Input from "@/components/base/Input";
 import Button from "@/components/base/Button";
 import useToast from "@/hooks/useToast";
@@ -19,6 +19,7 @@ import Skeleton from "@/components/base/Skeleton";
 import Link from "next/link";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath } from "@/api/onboarding";
+import { POST_LOGIN_REDIRECT_PARAM, rememberPostLoginRedirect, resolveRedirectAfterLogin } from "@/util/postLoginRedirect";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 // TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
 // import { GoogleIcon } from "@/components/icon/GoogleIcon";
@@ -37,6 +38,13 @@ const LoginClient = () => {
 	const { showSpinner, hideSpinner } = useSpinner();
 	const { data: images = [], isPending: imagePending } = useLoginImages();
 	const { session, loading } = useSession();
+	const searchParams = useSearchParams();
+	const redirectParam = searchParams.get(POST_LOGIN_REDIRECT_PARAM);
+
+	// 예매 페이지 등에서 넘어온 돌아갈 경로를 저장해 둔다 (소셜 로그인 콜백에서도 사용)
+	useEffect(() => {
+		rememberPostLoginRedirect(redirectParam);
+	}, [redirectParam]);
 	// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
 	// const authPending = loginPending || kakaoLoginPending || googleLoginPending;
 	const authPending = loginPending || kakaoLoginPending;
@@ -103,7 +111,8 @@ const LoginClient = () => {
 			.then((path) => {
 				if (cancelled) return;
 				settled = true;
-				router.replace(path);
+				// 기본 경로가 홈일 때만, 검증된 내부 경로가 있으면 그곳으로 돌아간다
+				router.replace(resolveRedirectAfterLogin(path, redirectParam));
 			})
 			.catch((error) => {
 				if (cancelled) return;
@@ -129,7 +138,7 @@ const LoginClient = () => {
 				setRedirecting(false);
 			}
 		};
-	}, [loading, sessionKey, router, showToast]);
+	}, [loading, sessionKey, router, showToast, redirectParam]);
 
 	if (loading || redirecting) {
 		return null;

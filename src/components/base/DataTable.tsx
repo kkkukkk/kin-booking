@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Spinner from '@/components/spinner/Spinner';
+import { ArrowDownIcon, ArrowUpIcon } from '@/components/icon/ArrowIcons';
 
 export interface Column<T> {
   key: string;
@@ -189,8 +190,12 @@ function DataTable<T>({
                       <div className="flex items-center gap-1">
                         <span>{column.header}</span>
                         {column.sortable && sortConfig?.field === column.key && (
-                          <span className="text-xs">
-                            {sortConfig.direction === 'asc' ? '↑' : '↓'}
+                          <span className="inline-flex items-center text-xs">
+                            {sortConfig.direction === 'asc' ? (
+                              <ArrowUpIcon className="w-3 h-3" />
+                            ) : (
+                              <ArrowDownIcon className="w-3 h-3" />
+                            )}
                           </span>
                         )}
                       </div>

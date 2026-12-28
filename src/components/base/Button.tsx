@@ -116,15 +116,18 @@ const Button = ({
 	// 모바일에서 hover 효과 비활성화를 위한 클래스
 	const mobileHoverClass = on ? "" : "max-md:hover:shadow-none";
 
+	// 비활성 상태 표시: disabled일 때만 흐리게, 커서 변경, hover 그림자 제거
+	const disabledClass = "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none";
+
 	if (variant === "hamburger") {
 		return (
-			<button {...rest} className={clsx(baseClass, mobileHoverClass)} aria-pressed={on}>
+			<button {...rest} className={clsx(baseClass, mobileHoverClass, disabledClass)} aria-pressed={on}>
 				<HamburgerLines on={on} />
 			</button>
 		);
 	}
 
-	return <button {...rest} className={clsx(baseClass, mobileHoverClass)} aria-pressed={on} />;
+	return <button {...rest} className={clsx(baseClass, mobileHoverClass, disabledClass)} aria-pressed={on} />;
 };
 
 Button.displayName = "Button";

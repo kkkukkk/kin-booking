@@ -1,11 +1,4 @@
 module.exports = {
-  theme: {
-    extend: {
-      screens: {
-        'xs': '376px',
-      },
-    },
-  },
   // CSS 최적화 설정
   future: {
     hoverOnlyWhenSupported: true,

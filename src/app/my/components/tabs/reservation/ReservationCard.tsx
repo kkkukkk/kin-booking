@@ -15,6 +15,7 @@ import { EventStatus } from '@/types/model/events';
 import useToast from '@/hooks/useToast';
 import clsx from 'clsx';
 import { formatKst } from '@/util/kstDateTime';
+import CopyButton from '@/components/base/CopyButton';
 
 interface ReservationCardProps {
 	reservation: ReservationWithEventDto;
@@ -360,13 +361,21 @@ const ReservationCard = ({
 													)}>
 														입금해야 할 금액
 													</div>
-													<div className={clsx(
-														"font-bold",
-														theme === "normal" ? "text-gray-900" :
-															theme === "dark" ? "text-white" :
-																"text-white"
-													)}>
-														{((reservation.events?.ticketPrice || 0) * reservation.quantity).toLocaleString()}원
+													<div className="flex items-center justify-center gap-2">
+														<span className={clsx(
+															"font-bold",
+															theme === "normal" ? "text-gray-900" :
+																theme === "dark" ? "text-white" :
+																	"text-white"
+														)}>
+															{((reservation.events?.ticketPrice || 0) * reservation.quantity).toLocaleString()}원
+														</span>
+														<CopyButton
+															text={String((reservation.events?.ticketPrice || 0) * reservation.quantity)}
+															successMessage="입금 금액을 복사했어요"
+															ariaLabel="입금 금액 복사"
+															theme={theme}
+														/>
 													</div>
 												</div>
 											</ThemeDiv>
@@ -407,13 +416,21 @@ const ReservationCard = ({
 															)}>
 																계좌번호
 															</div>
-															<div className={clsx(
-																"font-mono font-medium",
-																theme === "normal" ? "text-gray-700" :
-																	theme === "dark" ? "text-white" :
-																		"text-white"
-															)}>
-																{account.accountNumber}
+															<div className="flex items-center gap-2">
+																<span className={clsx(
+																	"font-mono font-medium break-all",
+																	theme === "normal" ? "text-gray-700" :
+																		theme === "dark" ? "text-white" :
+																			"text-white"
+																)}>
+																	{account.accountNumber}
+																</span>
+																<CopyButton
+																	text={account.accountNumber}
+																	successMessage="계좌번호를 복사했어요"
+																	ariaLabel="계좌번호 복사"
+																	theme={theme}
+																/>
 															</div>
 														</div>
 													</div>

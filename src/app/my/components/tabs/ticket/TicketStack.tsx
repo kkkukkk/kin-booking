@@ -522,7 +522,7 @@ const TicketStack = ({
 								className={`flex-1 md:flex-none px-6 py-3 rounded font-semibold text-sm transition-all cursor-pointer ${
 									theme === 'normal'
 										? 'bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white shadow-[0_2px_8px_rgba(59,130,246,0.3)]'
-										: 'bg-gray-700 text-gray-400 cursor-not-allowed border border-gray-600'
+										: 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-[0_2px_8px_rgba(59,130,246,0.4)]'
 								}`}
 							>
 								양도하기
@@ -534,10 +534,12 @@ const TicketStack = ({
 							<button
 								onClick={handleCancelRequest}
 								disabled={isCancelling}
-								className={`flex-1 md:flex-none px-6 py-3 rounded font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+								className={`flex-1 md:flex-none px-6 py-3 rounded font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+									isCancelling ? 'cursor-not-allowed' : 'cursor-pointer'
+								} ${
 									theme === 'normal'
 										? 'bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white shadow-[0_2px_8px_rgba(239,68,68,0.3)]'
-										: 'bg-gray-700 text-gray-400 cursor-not-allowed border border-gray-600'
+										: 'bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white shadow-[0_2px_8px_rgba(239,68,68,0.4)]'
 								}`}
 							>
 								{isCancelling ? '처리 중...' : '취소 신청'}

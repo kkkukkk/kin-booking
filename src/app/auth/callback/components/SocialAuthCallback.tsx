@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
 import { resolvePostLoginPath } from '@/api/onboarding';
 import useToast from '@/hooks/useToast';
+import { resolveRedirectAfterLogin } from '@/util/postLoginRedirect';
 
 interface SocialAuthCallbackProps {
 	providerLabel: string;
@@ -24,7 +25,8 @@ const SocialAuthCallback = ({ providerLabel }: SocialAuthCallbackProps) => {
 
 			try {
 				const nextPath = await resolvePostLoginPath(session);
-				router.replace(nextPath);
+				// 기본 경로가 홈일 때만, 로그인 전에 저장해 둔 검증된 내부 경로로 돌아간다
+				router.replace(resolveRedirectAfterLogin(nextPath));
 			} catch (error) {
 				if (error instanceof Error && error.message === 'Account is not active') {
 					showToast({

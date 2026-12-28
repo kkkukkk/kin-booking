@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import clsx from "clsx";
 import { CheckIcon } from "@/components/icon/CheckIcon";
+import { ChevronDownIcon } from "@/components/icon/ArrowIcons";
 import { motion, AnimatePresence } from "framer-motion";
 import { fadeSlideDownSm } from "@/types/ui/motionVariants";
 
@@ -104,7 +105,7 @@ const Select = ({
 				)}
 			>
 				<span>{selectedLabel}</span>
-				<span className={clsx("text-xs text-gray-600", isOpen && "rotate-180")}>▾</span>
+				<span className={clsx("inline-flex items-center text-xs text-gray-600", isOpen && "rotate-180")}><ChevronDownIcon className="w-3 h-3" /></span>
 			</button>
 
 			<AnimatePresence>

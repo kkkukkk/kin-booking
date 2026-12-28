@@ -1,7 +1,8 @@
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import Input from '@/components/base/Input';
-import { ChangeEvent } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
+import { initialAmountText, parseAmountInput, sanitizeAmountInput, syncAmountText } from '@/util/amountInput';
 
 interface PaymentFormProps {
     paymentInfo: {
@@ -17,6 +18,14 @@ const PaymentForm = ({
     onPaymentInfoChange,
 }: PaymentFormProps) => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
+
+    // 금액 칸에 보이는 문자열. 빈 칸은 저장값 0과 같지만, 사용자가 직접 입력한 0은 '0'으로 보여준다.
+    const [amountText, setAmountText] = useState(() => initialAmountText(paymentInfo.amount));
+
+    // 바깥 금액이 바뀌면 표시를 맞춘다 (입력한 '0'은 유지)
+    useEffect(() => {
+        setAmountText(prev => syncAmountText(prev, paymentInfo.amount));
+    }, [paymentInfo.amount]);
 
     return (
         <div className="space-y-3 md:space-y-4">
@@ -44,10 +53,12 @@ const PaymentForm = ({
                     <Input
                         theme={theme}
                         type="text"
-                        value={paymentInfo.amount === 0 ? '' : paymentInfo.amount.toString()}
+                        value={amountText}
                         onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                            const value = e.target.value.replace(/[^0-9]/g, '');
-                            onPaymentInfoChange('amount', value ? Number(value) : 0);
+                            const value = sanitizeAmountInput(e.target.value);
+                            setAmountText(value);
+                            // 빈 칸은 기존처럼 0으로 본다
+                            onPaymentInfoChange('amount', parseAmountInput(value));
                         }}
                         placeholder="입금 금액을 입력하세요"
                         className="w-full"

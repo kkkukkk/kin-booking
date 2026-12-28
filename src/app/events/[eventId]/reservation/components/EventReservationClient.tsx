@@ -22,12 +22,13 @@ import { RootState } from "@/redux/store";
 import { ReservationStep } from "@/types/ui/reservationStep";
 import { fetchEventById } from "@/api/events";
 import { useActivePaymentAccounts } from "@/hooks/api/usePaymentAccounts";
+import { buildLoginPath, rememberPostLoginRedirect } from "@/util/postLoginRedirect";
 
 const EventReservationClient = () => {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
 	const { showToast } = useToast();
 	const { showAlert } = useAlert();
-	const { session } = useSession();
+	const { session, loading: sessionLoading } = useSession();
 	const { appUserId } = useAppUserId();
 	const { mutate: createReservation, isPending } = useCreateReservation();
 	const { showSpinner, hideSpinner } = useSpinner();
@@ -44,6 +45,9 @@ const EventReservationClient = () => {
 	const [cancelChecked, setCancelChecked] = useState(false);
 	const [isReservationCompleted, setIsReservationCompleted] = useState(false);
 	const prevLoadingOrPending = useRef(false);
+	// 확인 창이 떠 있거나 좌석 재확인 중일 때 예매하기가 다시 눌리지 않게 한다
+	const [isConfirming, setIsConfirming] = useState(false);
+	const isSubmittingRef = useRef(false);
 
 	// 입금 계좌 정보 조회
 	const { data: paymentAccounts = [] } = useActivePaymentAccounts();
@@ -65,6 +69,15 @@ const EventReservationClient = () => {
 			}
 		}
 	}, [eventId]);
+
+	// 예매 페이지 진입 시 로그인 확인: 세션 확인이 끝난 뒤 미로그인이면 돌아올 경로를 넘겨 로그인으로 보낸다
+	useEffect(() => {
+		if (sessionLoading) return;
+		if (session?.user) return;
+		const returnPath = `/events/${eventId}/reservation`;
+		rememberPostLoginRedirect(returnPath);
+		router.replace(buildLoginPath(returnPath));
+	}, [sessionLoading, session, eventId, router]);
 
 	useEffect(() => {
 		if (
@@ -90,13 +103,17 @@ const EventReservationClient = () => {
 
 	if (error) throw error;
 	if (!data) return null;
+	// 로그인 확인 전이거나 미로그인이면 예매 단계를 보여 주지 않는다
+	if (sessionLoading || !session?.user) return null;
 
 	const event = data!;
 
 	const handleReservation = async () => {
 		if (!session?.user || !appUserId) {
 			showToast({ message: '로그인 후 예매가 가능해요!', iconType: 'warning', autoCloseTime: 3000 });
-			router.push('/login');
+			const returnPath = `/events/${eventId}/reservation`;
+			rememberPostLoginRedirect(returnPath);
+			router.push(buildLoginPath(returnPath));
 			return;
 		}
 
@@ -212,6 +229,10 @@ const EventReservationClient = () => {
 			}
 			setStep('confirm');
 		} else if (step === 'confirm') {
+			// 확인 창이 떠 있거나 예매 처리 중이면 다시 진행하지 않는다
+			if (isConfirming || isPending || isSubmittingRef.current) {
+				return;
+			}
 			// 수량 검증
 			if (quantity > event.remainingQuantity) {
 				showToast({ 
@@ -222,13 +243,23 @@ const EventReservationClient = () => {
 				return;
 			}
 			
-			const confirmed = await showAlert({
-				type: 'confirm',
-				title: '공연 예매',
-				message: `${quantity}매 예매하시겠습니까?`,
-			});
-			if (confirmed) {
-				handleReservation();
+			setIsConfirming(true);
+			try {
+				const confirmed = await showAlert({
+					type: 'confirm',
+					title: '공연 예매',
+					message: `${quantity}매, 총 ${(event.ticketPrice * quantity).toLocaleString()}원을 예매하시겠습니까?`,
+				});
+				if (confirmed) {
+					isSubmittingRef.current = true;
+					try {
+						await handleReservation();
+					} finally {
+						isSubmittingRef.current = false;
+					}
+				}
+			} finally {
+				setIsConfirming(false);
 			}
 		}
 	}
@@ -299,9 +330,10 @@ const EventReservationClient = () => {
 						padding={"px-2 py-1.5"}
 						onClick={onNext}
 						reverse={theme === "normal"}
+						disabled={step === "confirm" && (isPending || isConfirming)}
 						className="font-semibold"
 					>
-						{step === "confirm" ? "예매하기" : "다음"}
+						{step === "confirm" ? (isPending ? "예매 중..." : "예매하기") : "다음"}
 					</Button>
 				)}
 			</motion.div>

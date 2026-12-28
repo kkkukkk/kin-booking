@@ -36,7 +36,7 @@
 }
 
 /* PC/태블릿 (769px 이상) */
-@media (min-width: 769px) {
+@media (min-width: 768px) {
     .gridAreasTeamCard {
         grid-template-areas:
             "avatar name role"

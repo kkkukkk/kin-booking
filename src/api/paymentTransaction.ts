@@ -41,7 +41,7 @@ export const updatePaymentTransaction = async (id: string, transaction: UpdatePa
 // 거래 이력 조회 (기본)
 export const fetchPaymentTransactions = async (params?: FetchPaymentTransactionDto): Promise<FetchPaymentTransactionResponseDto> => {
 	let query = supabase
-		.from('payment_transactions')
+		.from('payment_transactions_safe_view')
 		.select('*', { count: 'exact' });
 	
 	if (params) {
@@ -54,7 +54,7 @@ export const fetchPaymentTransactions = async (params?: FetchPaymentTransactionD
 		
 		// 키워드 검색 (공연명)
 		if (params.keyword) {
-			query = query.ilike('events.event_name', `%${params.keyword}%`);
+			query = query.ilike('events->>event_name', `%${params.keyword}%`);
 		}
 		
 		// 정렬 적용
@@ -88,16 +88,8 @@ export const fetchPaymentTransactions = async (params?: FetchPaymentTransactionD
 // 거래 이력 조회 (예매 정보와 함께)
 export const fetchPaymentTransactionsWithReservation = async (params?: FetchPaymentTransactionDto): Promise<FetchPaymentTransactionWithReservationResponseDto> => {
 	let query = supabase
-		.from('payment_transactions')
-		.select(`
-			*,
-			users!payment_transactions_user_id_fkey (
-				name
-			),
-			events!payment_transactions_event_id_fkey (
-				event_name
-			)
-		`, { count: 'exact' });
+		.from('payment_transactions_safe_view')
+		.select('*, users, events', { count: 'exact' });
 	
 	if (params) {
 		if (params.id) query = query.eq('id', params.id);
@@ -109,7 +101,7 @@ export const fetchPaymentTransactionsWithReservation = async (params?: FetchPaym
 		
 		// 키워드 검색 (공연명)
 		if (params.keyword) {
-			query = query.ilike('events.event_name', `%${params.keyword}%`);
+			query = query.ilike('events->>event_name', `%${params.keyword}%`);
 		}
 		
 		// 날짜 필터링
@@ -151,7 +143,7 @@ export const fetchPaymentTransactionsWithReservation = async (params?: FetchPaym
 // 특정 예매의 거래 이력 조회
 export const fetchPaymentTransactionsByReservationId = async (reservationId: string): Promise<PaymentTransaction[]> => {
 	const { data, error } = await supabase
-		.from('payment_transactions')
+		.from('payment_transactions_safe_view')
 		.select('*')
 		.eq('reservation_id', reservationId)
 		.order('operated_at', { ascending: false });
@@ -163,7 +155,7 @@ export const fetchPaymentTransactionsByReservationId = async (reservationId: str
 // 특정 사용자의 거래 이력 조회
 export const fetchPaymentTransactionsByUserId = async (userId: string): Promise<PaymentTransaction[]> => {
 	const { data, error } = await supabase
-		.from('payment_transactions')
+		.from('payment_transactions_safe_view')
 		.select('*')
 		.eq('user_id', userId)
 		.order('operated_at', { ascending: false });
@@ -179,7 +171,7 @@ export const fetchPaymentTransactionStats = async (): Promise<{
 	netAmount: number;
 }> => {
 	const { data, error } = await supabase
-		.from('payment_transactions')
+		.from('payment_transactions_safe_view')
 		.select('payment_type, amount');
 	
 	if (error) throw error;
