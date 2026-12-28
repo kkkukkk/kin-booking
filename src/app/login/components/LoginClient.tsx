@@ -19,7 +19,7 @@ import Skeleton from "@/components/base/Skeleton";
 import Link from "next/link";
 import { useSession } from "@/hooks/useSession";
 import { resolvePostLoginPath } from "@/api/onboarding";
-import { POST_LOGIN_REDIRECT_PARAM, rememberPostLoginRedirect, resolveRedirectAfterLogin } from "@/util/postLoginRedirect";
+import { POST_LOGIN_REDIRECT_PARAM, clearPostLoginRedirect, rememberPostLoginRedirect, resolveRedirectAfterLogin } from "@/util/postLoginRedirect";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 // TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
 // import { GoogleIcon } from "@/components/icon/GoogleIcon";
@@ -43,6 +43,12 @@ const LoginClient = () => {
 
 	// 예매 페이지 등에서 넘어온 돌아갈 경로를 저장해 둔다 (소셜 로그인 콜백에서도 사용)
 	useEffect(() => {
+		// redirect 없이 /login에 직접 들어오면 이전에 저장된 복귀 경로를 버린다.
+		// 카카오 로그인 등은 /auth/callback으로 돌아오므로 여기서 지워지지 않는다.
+		if (!redirectParam) {
+			clearPostLoginRedirect();
+			return;
+		}
 		rememberPostLoginRedirect(redirectParam);
 	}, [redirectParam]);
 	// TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)

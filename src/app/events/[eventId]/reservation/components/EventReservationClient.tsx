@@ -30,7 +30,7 @@ const EventReservationClient = () => {
 	const { showAlert } = useAlert();
 	const { session, loading: sessionLoading } = useSession();
 	const { appUserId } = useAppUserId();
-	const { mutate: createReservation, isPending } = useCreateReservation();
+	const { mutateAsync: createReservationAsync, isPending } = useCreateReservation();
 	const { showSpinner, hideSpinner } = useSpinner();
 	const eventId = useParams().eventId as string;
 	const router = useRouter();
@@ -146,32 +146,33 @@ const EventReservationClient = () => {
 				return;
 			}
 
-			// 예매 진행
-			createReservation({
-				userId: appUserId,
-				eventId: currentEventData.eventId,
-				quantity: quantity,
-				ticketHolder: ticketHolder,
-			}, {
-				onSuccess: async () => {
-					// 예매 완료 상태 저장
-					const reservationState = {
-						isCompleted: true,
-						step: 'payment',
-						quantity,
-						ticketHolder,
-						timestamp: Date.now()
-					};
-					localStorage.setItem(`reservation_${eventId}`, JSON.stringify(reservationState));
-					setIsReservationCompleted(true);
-					
-					// 예매 성공 후 payment 단계로 이동
-					setStep('payment');
-				},
-				onError: (err) => {
-					showToast({ message: err.message || '예매에 실패했어요.', iconType: 'error', autoCloseTime: 3000 });
-				}
-			});
+			// 예매 진행: 요청이 끝날 때까지 기다려 호출한 쪽의 중복 제출 잠금이 완료 전에 풀리지 않게 한다
+			try {
+				await createReservationAsync({
+					userId: appUserId,
+					eventId: currentEventData.eventId,
+					quantity: quantity,
+					ticketHolder: ticketHolder,
+				});
+			} catch (err) {
+				const message = err instanceof Error ? err.message : '';
+				showToast({ message: message || '예매에 실패했어요.', iconType: 'error', autoCloseTime: 3000 });
+				return;
+			}
+
+			// 예매 완료 상태 저장
+			const reservationState = {
+				isCompleted: true,
+				step: 'payment',
+				quantity,
+				ticketHolder,
+				timestamp: Date.now()
+			};
+			localStorage.setItem(`reservation_${eventId}`, JSON.stringify(reservationState));
+			setIsReservationCompleted(true);
+
+			// 예매 성공 후 payment 단계로 이동
+			setStep('payment');
 		} catch (error) {
 			console.error('좌석 가용성 확인 중 오류:', error);
 			showToast({ message: '좌석 상태 확인 중 오류가 발생했어요. 다시 시도해주세요.', iconType: 'error', autoCloseTime: 3000 });

@@ -12,8 +12,9 @@ export const copyTextToClipboard = async (text: string): Promise<boolean> => {
 	}
 
 	// 폴백: 보이지 않는 textarea를 선택해 execCommand('copy')
+	let textarea: HTMLTextAreaElement | null = null;
 	try {
-		const textarea = document.createElement('textarea');
+		textarea = document.createElement('textarea');
 		textarea.value = text;
 		textarea.setAttribute('readonly', '');
 		textarea.style.position = 'fixed';
@@ -22,10 +23,13 @@ export const copyTextToClipboard = async (text: string): Promise<boolean> => {
 		document.body.appendChild(textarea);
 		textarea.select();
 		textarea.setSelectionRange(0, text.length);
-		const ok = document.execCommand('copy');
-		document.body.removeChild(textarea);
-		return ok;
+		return document.execCommand('copy');
 	} catch {
 		return false;
+	} finally {
+		// 복사 도중 예외가 나도 임시 textarea를 DOM에 남기지 않는다
+		if (textarea?.parentNode) {
+			textarea.parentNode.removeChild(textarea);
+		}
 	}
 };

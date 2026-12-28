@@ -11,8 +11,16 @@ export const POST_LOGIN_REDIRECT_PARAM = 'redirect';
 
 const STORAGE_KEY = 'post-login-redirect';
 
+/** 저장된 복귀 경로의 유효 시간 (10분) */
+const REDIRECT_TTL_MS = 10 * 60 * 1000;
+
 /** 로그인 뒤 돌아갈 곳으로 쓰지 않는 경로 (로그인·인증·가입 흐름 자체) */
 const EXCLUDED_PREFIXES = ['/login', '/auth', '/signup', '/register'];
+
+const isExcludedPath = (pathname: string): boolean => {
+	const lower = pathname.toLowerCase();
+	return EXCLUDED_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(`${prefix}/`));
+};
 
 /**
  * 내부 상대 경로인지 검사한다.
@@ -37,7 +45,9 @@ export const getSafeInternalPath = (raw: string | null | undefined): string | nu
 	if (/[\u0000-\u0020\u007f]/.test(decoded)) return null;
 
 	const pathname = value.split(/[?#]/)[0];
-	if (EXCLUDED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+	const decodedPathname = decoded.split(/[?#]/)[0];
+	// 원본과 디코딩한 pathname 모두 검사해 `/%6cogin` 같은 퍼센트 인코딩 우회를 막는다 (대소문자 무시)
+	if (isExcludedPath(pathname) || isExcludedPath(decodedPathname)) {
 		return null;
 	}
 	return value;
@@ -50,34 +60,73 @@ export const buildLoginPath = (returnPath: string | null | undefined): string =>
 	return `/login?${POST_LOGIN_REDIRECT_PARAM}=${encodeURIComponent(safe)}`;
 };
 
-/** 돌아갈 경로를 sessionStorage에 저장한다. 안전하지 않으면 저장하지 않는다. */
-export const rememberPostLoginRedirect = (returnPath: string | null | undefined): void => {
-	if (typeof window === 'undefined') return;
-	const safe = getSafeInternalPath(returnPath);
-	if (!safe) return;
-	try {
-		window.sessionStorage.setItem(STORAGE_KEY, safe);
-	} catch {
-		// 저장소를 쓸 수 없으면 쿼리 파라미터만으로 동작한다
-	}
+interface StoredRedirect {
+	path: string;
+	savedAt: number;
+}
+
+const isStoredRedirect = (value: unknown): value is StoredRedirect => {
+	if (!value || typeof value !== 'object') return false;
+	const record = value as Record<string, unknown>;
+	return typeof record.path === 'string' && typeof record.savedAt === 'number' && Number.isFinite(record.savedAt);
 };
 
-const readStoredRedirect = (): string | null => {
-	if (typeof window === 'undefined') return null;
-	try {
-		return getSafeInternalPath(window.sessionStorage.getItem(STORAGE_KEY));
-	} catch {
-		return null;
-	}
-};
-
-const clearStoredRedirect = (): void => {
+/** 저장된 복귀 경로를 삭제한다. */
+export const clearPostLoginRedirect = (): void => {
 	if (typeof window === 'undefined') return;
 	try {
 		window.sessionStorage.removeItem(STORAGE_KEY);
 	} catch {
 		// 무시
 	}
+};
+
+/** 돌아갈 경로를 저장 시각과 함께 sessionStorage에 저장한다. 안전하지 않으면 저장하지 않는다. */
+export const rememberPostLoginRedirect = (returnPath: string | null | undefined): void => {
+	if (typeof window === 'undefined') return;
+	const safe = getSafeInternalPath(returnPath);
+	if (!safe) return;
+	try {
+		const stored: StoredRedirect = { path: safe, savedAt: Date.now() };
+		window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+	} catch {
+		// 저장소를 쓸 수 없으면 쿼리 파라미터만으로 동작한다
+	}
+};
+
+/** 저장된 복귀 경로를 읽는다. 만료됐거나 형식이 잘못됐으면 삭제하고 null을 반환한다. */
+const readStoredRedirect = (): string | null => {
+	if (typeof window === 'undefined') return null;
+	let raw: string | null;
+	try {
+		raw = window.sessionStorage.getItem(STORAGE_KEY);
+	} catch {
+		return null;
+	}
+	if (raw === null) return null;
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		clearPostLoginRedirect();
+		return null;
+	}
+	if (!isStoredRedirect(parsed)) {
+		clearPostLoginRedirect();
+		return null;
+	}
+	const age = Date.now() - parsed.savedAt;
+	if (age < 0 || age > REDIRECT_TTL_MS) {
+		clearPostLoginRedirect();
+		return null;
+	}
+	const safe = getSafeInternalPath(parsed.path);
+	if (!safe) {
+		clearPostLoginRedirect();
+		return null;
+	}
+	return safe;
 };
 
 /**
@@ -89,6 +138,6 @@ export const resolveRedirectAfterLogin = (defaultPath: string, queryRedirect?: s
 	const stored = readStoredRedirect();
 	const fromQuery = getSafeInternalPath(queryRedirect);
 	if (defaultPath !== '/') return defaultPath;
-	clearStoredRedirect();
+	clearPostLoginRedirect();
 	return fromQuery ?? stored ?? defaultPath;
 };
