@@ -48,13 +48,16 @@ const TicketStack = ({
 	const [showQRModal, setShowQRModal] = useState(false);
 	const [showRefundAccountModal, setShowRefundAccountModal] = useState(false);
 	const theme = useAppSelector((state: RootState) => state.theme.current);
-	const { mutate: requestCancelAllTickets, isPending: isCancelling } = useRequestCancelAllTicketsByEvent();
+	const { mutateAsync: requestCancelAllTicketsAsync, isPending: isCancelling } = useRequestCancelAllTicketsByEvent();
 	const { mutateAsync: createRefundAccountAsync, isPending: isCreatingAccount } = useCreateRefundAccount();
 	const { mutateAsync: createRefundRequestMappingAsync, isPending: isCreatingMapping } = useCreateRefundRequestMapping();
 	const { showAlert } = useAlert();
 	const { showToast } = useToast();
 	// 새로 입력해 만든 환불계좌 (같은 입력으로 재시도할 때 중복 생성 방지)
 	const createdRefundAccountRef = useRef<{ key: string; id: string } | null>(null);
+	// 확인 창이 떠 있거나 취소 신청을 처리하는 동안 모달 제출을 막는 잠금
+	const refundConfirmLockRef = useRef(false);
+	const [isRefundConfirming, setIsRefundConfirming] = useState(false);
 	const { appUserId } = useAppUserId();
 	const router = useRouter();
 
@@ -213,6 +216,24 @@ const TicketStack = ({
 		const activeTickets = tickets.filter(ticket => ticket.status === TicketStatus.Active);
 		if (activeTickets.length === 0) return;
 
+		if (refundConfirmLockRef.current) return;
+		refundConfirmLockRef.current = true;
+		setIsRefundConfirming(true);
+
+		try {
+			await processRefundAccountSubmit(accountInfo, activeTickets);
+		} finally {
+			refundConfirmLockRef.current = false;
+			setIsRefundConfirming(false);
+		}
+	};
+
+	const processRefundAccountSubmit = async (
+		accountInfo: { bankName: string; accountNumber: string; accountHolder: string; id?: string },
+		activeTickets: typeof tickets,
+	) => {
+		if (!appUserId) return;
+
 		const confirmed = await showAlert({
 			type: 'confirm',
 			title: '티켓 취소 신청',
@@ -264,18 +285,21 @@ const TicketStack = ({
 			}
 
 			// 매핑 생성 성공 후 취소 신청 (성공·실패 토스트는 훅에서 표시)
-			requestCancelAllTickets({
-				eventId,
-				userId: appUserId,
-				reservationId: activeTickets[0].reservationId,
-				tickets: activeTickets,
-				isTransferred: isTransferredStack,
-			}, {
-				onSuccess: () => {
-					createdRefundAccountRef.current = null;
-					setShowRefundAccountModal(false);
-				}
-			});
+			// 끝날 때까지 기다려 확인 잠금이 처리 도중에 풀리지 않게 한다.
+			try {
+				await requestCancelAllTicketsAsync({
+					eventId,
+					userId: appUserId,
+					reservationId: activeTickets[0].reservationId,
+					tickets: activeTickets,
+					isTransferred: isTransferredStack,
+				});
+				createdRefundAccountRef.current = null;
+				setShowRefundAccountModal(false);
+			} catch (error) {
+				// 실패 토스트는 훅에서 표시하고, 모달은 다시 시도할 수 있게 열어 둔다.
+				console.error('취소 신청 실패:', error);
+			}
 		} catch (error) {
 			console.error('환불계좌 처리 실패:', error);
 			showToast({ message: '환불계좌 정보 처리 중 오류가 발생했습니다.', iconType: 'error', autoCloseTime: 3000 });
@@ -636,7 +660,7 @@ const TicketStack = ({
 					onClose={() => setShowRefundAccountModal(false)}
 					onSubmit={handleRefundAccountSubmit}
 					existingAccounts={existingRefundAccounts}
-					isSubmitting={isCreatingAccount || isCreatingMapping || isCancelling}
+					isSubmitting={isCreatingAccount || isCreatingMapping || isCancelling || isRefundConfirming}
 					theme={theme}
 					showSharedAccountNotice={shouldShowSharedRefundAccountNotice(existingMapping, isMappingFetched)}
 				/>

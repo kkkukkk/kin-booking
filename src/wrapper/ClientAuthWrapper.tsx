@@ -52,6 +52,8 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	const [recoveryChecked, setRecoveryChecked] = useState(false);
 	const recoverySignOutRef = useRef(false);
 	const recoveryFailedRef = useRef(false);
+	const [recoverySignOutFailed, setRecoverySignOutFailed] = useState(false);
+	const [recoveryRetryKey, setRecoveryRetryKey] = useState(0);
 
 	useEffect(() => {
 		const sync = () => setRecoveryActive(isRecoverySessionActive());
@@ -65,6 +67,7 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	useEffect(() => {
 		if (!isRecoveryIsolated) {
 			recoveryFailedRef.current = false;
+			setRecoverySignOutFailed(false);
 			return;
 		}
 		if (recoverySignOutRef.current || recoveryFailedRef.current) return;
@@ -79,9 +82,18 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 			}
 			// 재시도까지 실패: 표시는 남겨 두고, 이 화면에서는 다시 시도하지 않아 리다이렉트 반복을 막는다.
 			recoveryFailedRef.current = true;
+			setRecoverySignOutFailed(true);
 			console.error('비밀번호 재설정 세션 로그아웃에 실패했어요.');
 		});
-	}, [isRecoveryIsolated, router]);
+	}, [isRecoveryIsolated, router, recoveryRetryKey]);
+
+	const handleRecoveryRetry = () => {
+		// 진행 중이거나 실패 상태가 아니면 무시 (중복 클릭 방지)
+		if (recoverySignOutRef.current || !recoveryFailedRef.current) return;
+		recoveryFailedRef.current = false;
+		setRecoverySignOutFailed(false);
+		setRecoveryRetryKey((key) => key + 1);
+	};
 
 	const isAdminPath = pathname?.startsWith('/admin');
 	const {
@@ -158,7 +170,25 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	}, [loading, onboardingLoading, onboardingError, isLoggedIn, needsOnboarding, pathname, router, isLoggingOut, isLoggedOut]);
 
 	// recovery 세션은 재설정 페이지 밖에서 화면을 보여 주지 않는다.
-	if (!recoveryChecked || isRecoveryIsolated) return null;
+	if (!recoveryChecked) return null;
+	if (isRecoveryIsolated) {
+		// 로그아웃이 재시도까지 실패하면 빈 화면에 머물지 않도록 안내와 다시 시도 버튼을 보여 준다.
+		if (recoverySignOutFailed) {
+			return (
+				<div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4 text-center" role="alert">
+					<p className="text-sm text-gray-300">비밀번호 재설정 세션을 정리하지 못했어요. 잠시 후 다시 시도해주세요.</p>
+					<button
+						type="button"
+						onClick={handleRecoveryRetry}
+						className="px-4 py-2 rounded-md border border-gray-500 text-sm hover:bg-gray-500/10"
+					>
+						다시 시도
+					</button>
+				</div>
+			);
+		}
+		return null;
+	}
 
 	if (isLoggingOut || isLoggedOut) return <>{children}</>;
 

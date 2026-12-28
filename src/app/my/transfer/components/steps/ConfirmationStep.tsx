@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import Button from '@/components/base/Button';
 import UserInfo from '@/components/user/UserInfo';
@@ -37,6 +38,9 @@ const ConfirmationStep = ({
   const router = useRouter();
   const { showAlert } = useAlert();
   const eventInfo = targetTickets[0]?.event;
+  // 확인 창이 떠 있는 동안 양도 버튼 재클릭을 막는 잠금
+  const confirmLockRef = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const formatEventDate = (dateString: string) => {
     return {
@@ -53,14 +57,24 @@ const ConfirmationStep = ({
   };
 
   const handleTransfer = async () => {
-    const confirmed = await showAlert({
-      type: 'confirm',
-      title: '티켓 양도 확인',
-      message: `티켓 양도 시 소유권이 상실됩니다.\n\n양도하시겠습니까?`,
-    });
+    if (confirmLockRef.current || isTransferring || isTransferDone) return;
+    confirmLockRef.current = true;
+    setIsConfirming(true);
 
-    if (confirmed) {
-      onTransfer();
+    try {
+      const confirmed = await showAlert({
+        type: 'confirm',
+        title: '티켓 양도 확인',
+        message: `티켓 양도 시 소유권이 상실됩니다.\n\n양도하시겠습니까?`,
+      });
+
+      if (confirmed) {
+        onTransfer();
+      }
+    } finally {
+      // 확인 창 취소·완료·오류 모두 잠금 해제. 양도 완료 후에는 isTransferDone이 버튼을 계속 막는다.
+      confirmLockRef.current = false;
+      setIsConfirming(false);
     }
   };
 
@@ -136,7 +150,7 @@ const ConfirmationStep = ({
       <div className="space-y-3">
         <Button
           onClick={handleTransfer}
-          disabled={isTransferring || isTransferDone}
+          disabled={isTransferring || isTransferDone || isConfirming}
           theme={theme === "normal" ? "dark" : theme}
           padding="py-3"
           fontSize='text-sm'
@@ -147,6 +161,7 @@ const ConfirmationStep = ({
         </Button>
         <Button
           onClick={handleCancel}
+          disabled={isTransferDone}
           theme={theme === "normal" ? "dark" : theme}
           padding="py-3"
           fontSize='text-sm'
