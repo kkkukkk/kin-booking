@@ -58,8 +58,14 @@ const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose
   // MASTER가 아니면 역할 변경 창 자체가 열리지 않지만, 혹시 열려도 역할 변경 UI는 숨긴다
   const hideRoleChange = !viewerIsMaster;
 
+  // 역할 변경 처리 중에는 닫기 버튼·X·ESC로 모달이 닫히지 않게 한다.
+  const handleModalClose = () => {
+    if (isRoleChangePending) return;
+    onClose();
+  };
+
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={handleModalClose}>
       <div className='min-w-xs max-w-sm'>
         <div className="mb-4">
           <h2 className="text-lg font-bold">사용자 권한 변경</h2>
@@ -128,7 +134,8 @@ const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose
           <Button
             theme='dark'
             reverse={theme === 'normal'}
-            onClick={onClose}
+            onClick={handleModalClose}
+            disabled={isRoleChangePending}
             fontSize='text-sm'
             padding='px-3 py-1.5 md:py-1'
             className='font-semibold'

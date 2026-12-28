@@ -373,7 +373,7 @@ const PaymentHistoryClient = () => {
                                 : 'bg-green-900/10 border-green-600/30 text-green-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">입금</h4>
-                            <p className="text-sm md:text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredStats.totalPayment.toLocaleString()}원
                             </p>
                         </div>
@@ -383,7 +383,7 @@ const PaymentHistoryClient = () => {
                                 : 'bg-red-900/10 border-red-600/30 text-red-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">환불</h4>
-                            <p className="text-sm md:text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredStats.totalRefund.toLocaleString()}원
                             </p>
                         </div>
@@ -393,7 +393,7 @@ const PaymentHistoryClient = () => {
                                 : 'bg-blue-900/10 border-blue-600/30 text-blue-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">순액</h4>
-                            <p className="text-sm md:text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredNetAmount.toLocaleString()}원
                             </p>
                         </div>

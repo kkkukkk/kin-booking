@@ -164,7 +164,11 @@ const EntryCheckPage = () => {
                entrySession.status === 'used' ? '사용됨' : entrySession.status,
         className: `font-semibold ${
           entrySession.status === 'pending' ? 'text-blue-600' : 
-          entrySession.status === 'used' ? 'text-green-600' : 'text-gray-600'
+          entrySession.status === 'used'
+            ? (justConfirmedId === entrySession.id
+                ? 'text-green-600'
+                : theme === 'dark' ? 'text-amber-300' : theme === 'neon' ? 'text-amber-200' : 'text-amber-700')
+            : 'text-gray-600'
         }`
       },
       ...(entrySession.createdAt ? [{
