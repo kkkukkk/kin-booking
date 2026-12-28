@@ -63,16 +63,19 @@ export const createMaintenanceBypassDigest = async (token: string): Promise<stri
 		.join('');
 };
 
-/** 요청의 bypass 값이 설정된 토큰과 일치하는지 (토큰 미설정이면 항상 false) */
-export const isMaintenanceBypassTokenMatch = async (value: string | null): Promise<boolean> => {
+/**
+ * 요청의 bypass 값이 설정된 토큰과 일치하면 쿠키에 저장할 토큰 다이제스트를,
+ * 불일치하거나 토큰 미설정이면 null을 반환한다. (일치 검증과 쿠키 값 생성에 다이제스트를 한 번만 계산)
+ */
+export const resolveMaintenanceBypassDigest = async (value: string | null): Promise<string | null> => {
 	const token = getMaintenanceBypassToken();
-	if (!token || value === null) return false;
+	if (!token || value === null) return null;
 	// 길이 노출을 줄이기 위해 다이제스트끼리 비교한다.
 	const [valueDigest, tokenDigest] = await Promise.all([
 		createMaintenanceBypassDigest(value),
 		createMaintenanceBypassDigest(token),
 	]);
-	return timingSafeEqualString(valueDigest, tokenDigest);
+	return timingSafeEqualString(valueDigest, tokenDigest) ? tokenDigest : null;
 };
 
 /** 쿠키 값이 현재 토큰의 다이제스트와 일치하는지 (토큰 교체 시 기존 쿠키 무효) */

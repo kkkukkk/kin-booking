@@ -2,14 +2,12 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
 	MAINTENANCE_BYPASS_COOKIE,
-	createMaintenanceBypassDigest,
 	getMaintenanceBypassCookieClearOptions,
 	getMaintenanceBypassCookieOptions,
-	getMaintenanceBypassToken,
 	isMaintenanceBypassCookieValid,
-	isMaintenanceBypassTokenMatch,
 	isMaintenanceForceEnabled,
 	isSiteMaintenanceEnabled,
+	resolveMaintenanceBypassDigest,
 } from '@/lib/maintenance';
 
 const MAINTENANCE_PATH = '/maintenance';
@@ -29,6 +27,14 @@ const isMaintenanceBypass = (pathname: string) =>
 	pathname.startsWith('/auth') ||
 	isStaticAsset(pathname);
 
+/** bypass 관련 리다이렉트: 캐시 저장과 Referer를 통한 토큰 노출을 막는다. */
+const bypassRedirect = (url: URL) => {
+	const response = NextResponse.redirect(url);
+	response.headers.set('Cache-Control', 'no-store');
+	response.headers.set('Referrer-Policy', 'no-referrer');
+	return response;
+};
+
 /** bypass 쿼리만 제거한 URL */
 const urlWithoutBypass = (request: NextRequest, pathname?: string) => {
 	const url = request.nextUrl.clone();
@@ -46,30 +52,28 @@ export async function middleware(request: NextRequest) {
 		// 우회 해제: 점검 여부·비상 차단 여부와 상관없이 쿠키만 지우고 bypass 쿼리를 제거한다.
 		// 접근 허용이 아니므로 비상 차단(MAINTENANCE_FORCE=true)도 그대로 유지된다.
 		if (bypassParam === BYPASS_CLEAR_VALUE) {
-			const response = NextResponse.redirect(urlWithoutBypass(request));
+			const response = bypassRedirect(urlWithoutBypass(request));
 			response.cookies.set(MAINTENANCE_BYPASS_COOKIE, '', getMaintenanceBypassCookieClearOptions());
 			return response;
 		}
 
-		// 비상 차단에서는 우회 링크를 처리하지 않고 기존 차단 흐름만 따른다.
-		if (bypassParam !== null && !isMaintenanceForceEnabled()) {
-			const maintenanceEnabled = await isSiteMaintenanceEnabled();
-			if (maintenanceEnabled) {
-				const token = getMaintenanceBypassToken();
-				if (token && (await isMaintenanceBypassTokenMatch(bypassParam))) {
-					// 점검 안내 페이지에서 들어왔으면 홈으로 보낸다.
-					const target = urlWithoutBypass(request, pathname === MAINTENANCE_PATH ? '/' : undefined);
-					const response = NextResponse.redirect(target);
-					response.cookies.set(
-						MAINTENANCE_BYPASS_COOKIE,
-						await createMaintenanceBypassDigest(token),
-						getMaintenanceBypassCookieOptions(),
-					);
-					return response;
+		if (bypassParam !== null) {
+			// 비상 차단에서는 쿠키를 발급하지 않고, 예외 경로라도 평문 토큰 쿼리만 즉시 제거한다.
+			if (!isMaintenanceForceEnabled()) {
+				const maintenanceEnabled = await isSiteMaintenanceEnabled();
+				if (maintenanceEnabled) {
+					const digest = await resolveMaintenanceBypassDigest(bypassParam);
+					if (digest) {
+						// 점검 안내 페이지에서 들어왔으면 홈으로 보낸다.
+						const target = urlWithoutBypass(request, pathname === MAINTENANCE_PATH ? '/' : undefined);
+						const response = bypassRedirect(target);
+						response.cookies.set(MAINTENANCE_BYPASS_COOKIE, digest, getMaintenanceBypassCookieOptions());
+						return response;
+					}
 				}
 			}
-			// 토큰 불일치·미설정, 또는 점검 중이 아님: 쿠키 없이 bypass 쿼리만 제거해 토큰이 URL에 남지 않게 한다.
-			return NextResponse.redirect(urlWithoutBypass(request));
+			// 토큰 불일치·미설정, 점검 중이 아님, 또는 비상 차단: 쿠키 없이 bypass 쿼리만 제거해 토큰이 URL에 남지 않게 한다.
+			return bypassRedirect(urlWithoutBypass(request));
 		}
 	}
 
