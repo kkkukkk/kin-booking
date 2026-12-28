@@ -93,7 +93,7 @@ const UsersClient = () => {
   const users = React.useMemo(() => usersResponse?.data || [], [usersResponse?.data]);
 
   const userIds = React.useMemo(() => users.map(user => user.id), [users]);
-  const { data: managementInfoResult } = useUserManagementInfo(userIds);
+  const { data: managementInfoResult, isError: managementInfoError, isFetching: managementInfoFetching, refetch: refetchManagementInfo } = useUserManagementInfo(userIds);
   const managementInfoAvailable = managementInfoResult?.available ?? false;
   const managementInfoMap = React.useMemo(() => {
     const map = new Map<string, UserManagementInfo>();
@@ -261,13 +261,13 @@ const UsersClient = () => {
     try {
       await resendConfirmationEmail(email);
       showToast({ 
-        message: `${email}로 인증 메일을 재전송했습니다.`, 
+        message: '인증 메일을 재전송했습니다.',
         iconType: 'success', 
         autoCloseTime: 3000 
       });
-    } catch (error) {
+    } catch {
       showToast({ 
-        message: `인증 메일 재전송 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, 
+        message: '인증 메일 재전송에 실패했어요. 잠시 후 다시 시도해 주세요.',
         iconType: 'error', 
         autoCloseTime: 3000 
       });
@@ -517,6 +517,29 @@ const UsersClient = () => {
           </div>
         </div>
       </div>
+
+      {(managementInfoError || managementInfoResult?.available === false) && (
+        <div
+          role="alert"
+          className={`mx-6 mb-2 px-3 py-2 rounded-md border flex flex-wrap items-center justify-between gap-2 text-sm ${
+            theme === 'normal'
+              ? 'bg-amber-50 border-amber-300 text-amber-800'
+              : theme === 'neon'
+                ? 'bg-black border-[var(--neon-yellow)] text-[var(--neon-yellow)]'
+                : 'bg-yellow-900/30 border-yellow-500/50 text-yellow-200'
+          }`}
+        >
+          <span>로그인 수단 정보를 불러오지 못했어요.</span>
+          <button
+            type="button"
+            onClick={() => { void refetchManagementInfo(); }}
+            disabled={managementInfoFetching}
+            className="min-h-[44px] px-2 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {managementInfoFetching ? '불러오는 중...' : '다시 시도'}
+          </button>
+        </div>
+      )}
 
       {/* 테이블 영역 */}
       <div className="px-6 pb-6 flex-1 flex flex-col min-h-fit md:min-h-0">

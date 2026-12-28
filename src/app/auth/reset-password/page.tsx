@@ -44,7 +44,7 @@ const ResetPasswordContent = () => {
 	const contextParam = searchParams.get('context');
 	const providerParam = searchParams.get('provider');
 	const linkProvider: LinkResumeProvider | null =
-		contextParam === 'link' ? (isLinkResumeProvider(providerParam) ? providerParam : 'kakao') : null;
+		contextParam === 'link' && isLinkResumeProvider(providerParam) ? providerParam : null;
 	const linkProviderLabel = linkProvider === 'google' ? '구글' : '카카오';
 	const [linkCompleted, setLinkCompleted] = useState(false);
 	const [linkSignOutFailed, setLinkSignOutFailed] = useState(false);
@@ -147,14 +147,30 @@ const ResetPasswordContent = () => {
 		if (sessionLoading) return;
 		if (currentSession) {
 			linkSessionSeenRef.current = true;
+			// 늦게 세션이 생성된 경우 만료 화면을 해제한다.
+			setLinkExpired(false);
 			return;
 		}
 		// 세션이 한 번도 생기지 않았고 링크에도 recovery 정보가 없으면 만료로 본다.
 		if (!linkSessionSeenRef.current && !isRecoveryHashInUrl()) {
+			let cancelled = false;
 			const timer = window.setTimeout(() => {
-				if (!linkSessionSeenRef.current) setLinkExpired(true);
+				void supabase.auth.getSession().then(({ data }) => {
+					if (cancelled) return;
+					if (data.session) {
+						linkSessionSeenRef.current = true;
+						setLinkExpired(false);
+					} else if (!linkSessionSeenRef.current) {
+						setLinkExpired(true);
+					}
+				}).catch(() => {
+					if (!cancelled && !linkSessionSeenRef.current) setLinkExpired(true);
+				});
 			}, 2500);
-			return () => window.clearTimeout(timer);
+			return () => {
+				cancelled = true;
+				window.clearTimeout(timer);
+			};
 		}
 	}, [linkProvider, linkCompleted, sessionLoading, currentSession]);
 

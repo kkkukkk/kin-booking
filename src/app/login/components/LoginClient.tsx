@@ -1,5 +1,6 @@
 'use client'
 
+import { signOutUnverifiedSocialSession, UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE } from "@/api/unverifiedSocialSignOut";
 import { useEffect, useState, useRef } from "react";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
@@ -18,7 +19,6 @@ import ImageSlider from "@/components/slider/ImageSlider";
 import Skeleton from "@/components/base/Skeleton";
 import Link from "next/link";
 import { useSession } from "@/hooks/useSession";
-import { supabase } from "@/lib/supabaseClient";
 import { resolvePostLoginPath, TARGET_EMAIL_NOT_VERIFIED_PATH } from "@/api/onboarding";
 import { readLinkResume, saveLinkResume } from "@/util/linkResume";
 import { POST_LOGIN_REDIRECT_PARAM, clearPostLoginRedirect, rememberPostLoginRedirect, resolveRedirectAfterLogin } from "@/util/postLoginRedirect";
@@ -134,10 +134,14 @@ const LoginClient = () => {
 						message: '이메일 인증이 완료되지 않은 계정이에요. 인증 메일을 확인하거나 관리자에게 문의해 주세요.',
 						autoCloseTime: 5000,
 					});
-					try {
-						await supabase.auth.signOut();
-					} catch {
-						// 로그아웃 실패해도 안내는 유지한다.
+					const signedOut = await signOutUnverifiedSocialSession();
+					if (!signedOut) {
+						showToast({
+							message: UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE,
+							iconType: 'error',
+							autoCloseTime: 5000,
+						});
+						router.replace('/login');
 					}
 					setRedirecting(false);
 					return;

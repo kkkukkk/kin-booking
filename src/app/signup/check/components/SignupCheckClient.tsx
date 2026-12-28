@@ -24,7 +24,8 @@ import Button from '@/components/base/Button';
 import { KakaoIcon } from '@/components/icon/KakaoIcon';
 import { GoogleIcon } from '@/components/icon/GoogleIcon';
 import SignupLinkForm from './SignupLinkForm';
-import { clearLinkResume, readLinkResume } from '@/util/linkResume';
+import { clearLinkResume, readLinkResumeRecord } from '@/util/linkResume';
+import { signOutUnverifiedSocialSession, UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE } from '@/api/unverifiedSocialSignOut';
 import clsx from 'clsx';
 
 const PROVIDER_LABEL: Record<SignupMethod, string> = {
@@ -55,18 +56,21 @@ const SignupCheckClient = () => {
 
 	// 비밀번호 재설정 후 카카오로 다시 로그인해 돌아온 경우 기존 계정 연동 패널을 연다.
 	useEffect(() => {
-		if (isBusy || resumeCheckedRef.current || !session) return;
+		if (isBusy || statusError || resumeCheckedRef.current || !session) return;
 		resumeCheckedRef.current = true;
-		const resumeProvider = readLinkResume();
-		if (!resumeProvider) return;
+		const resume = readLinkResumeRecord();
+		if (!resume) return;
 		const method = getSignupMethodFromSession(session);
-		if (method === resumeProvider) {
+		if (
+			method === resume.provider &&
+			(!resume.socialAuthId || resume.socialAuthId === session.user.id)
+		) {
 			setView('link');
 			setResumeNotice(true);
-		} else {
-			clearLinkResume();
 		}
-	}, [isBusy, session]);
+		// 복귀 표시는 한 번만 사용한다.
+		clearLinkResume();
+	}, [isBusy, session, statusError]);
 
 
 	useEffect(() => {
@@ -96,10 +100,13 @@ const SignupCheckClient = () => {
 						iconType: 'error',
 						autoCloseTime: 5000,
 					});
-					try {
-						await supabase.auth.signOut();
-					} catch {
-						// 로그아웃 실패해도 안내는 유지한다.
+					const signedOut = await signOutUnverifiedSocialSession();
+					if (!signedOut) {
+						showToast({
+							message: UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE,
+							iconType: 'error',
+							autoCloseTime: 5000,
+						});
 					}
 					router.replace('/login');
 					return;

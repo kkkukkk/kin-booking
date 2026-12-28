@@ -9,6 +9,10 @@ import useToast from '@/hooks/useToast';
 import { resolveRedirectAfterLogin } from '@/util/postLoginRedirect';
 import { clearRecoverySession } from '@/util/recoverySession';
 import { logAuthError, toAuthErrorCode } from '@/api/authErrorLog';
+import { signOutUnverifiedSocialSession, UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE } from '@/api/unverifiedSocialSignOut';
+import { bindLinkResume, clearLinkResume } from '@/util/linkResume';
+import { getSignupMethodFromSession } from '@/api/onboarding';
+import { SIGNUP_CHECK_PATH } from '@/constants/onboarding';
 
 const providerFromLabel = (label: string): 'kakao' | 'google' | null => {
 	if (label === '카카오') return 'kakao';
@@ -36,19 +40,28 @@ const SocialAuthCallback = ({ providerLabel }: SocialAuthCallbackProps) => {
 			try {
 				const nextPath = await resolvePostLoginPath(session);
 				if (nextPath === TARGET_EMAIL_NOT_VERIFIED_PATH) {
+					clearLinkResume();
 					showToast({
 						message: '이메일 인증이 완료되지 않은 계정이에요. 인증 메일을 확인하거나 관리자에게 문의해 주세요.',
 						iconType: 'error',
 						autoCloseTime: 5000,
 					});
 					// 연동되지 않은 소셜 세션이 남지 않도록 로그아웃한 뒤 로그인 화면으로 보낸다.
-					try {
-						await supabase.auth.signOut();
-					} catch {
-						// 로그아웃 실패해도 안내는 유지한다.
+					const signedOut = await signOutUnverifiedSocialSession();
+					if (!signedOut) {
+						showToast({
+							message: UNVERIFIED_SOCIAL_SIGNOUT_FAILED_MESSAGE,
+							iconType: 'error',
+							autoCloseTime: 5000,
+						});
 					}
 					router.replace('/login');
 					return;
+				}
+				if (nextPath === SIGNUP_CHECK_PATH) {
+					bindLinkResume(getSignupMethodFromSession(session), session.user.id);
+				} else {
+					clearLinkResume();
 				}
 				// 기본 경로가 홈일 때만, 로그인 전에 저장해 둔 검증된 내부 경로로 돌아간다
 				router.replace(resolveRedirectAfterLogin(nextPath));
