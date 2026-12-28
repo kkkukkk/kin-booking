@@ -1,19 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import QRScanner from '@/components/QRScanner';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import Button from '@/components/base/Button';
 import { useSession } from '@/hooks/useSession';
 import useToast from '@/hooks/useToast';
 
-const QRScannerPage = () => {
+const QRScannerPageContent = () => {
   const router = useRouter();
   const { session } = useSession();
   const { showToast } = useToast();
   
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const autostart = searchParams.get('autostart') === '1';
+
+  // 입장 확인 화면의 "다음 QR 스캔"으로 들어오면 스캐너를 바로 연다.
+  useEffect(() => {
+    if (autostart && session?.user) {
+      setIsScannerOpen(true);
+    }
+  }, [autostart, session?.user]);
 
   // QR 스캔 결과 처리
   const handleQRScan = (data: string) => {
@@ -134,4 +143,10 @@ const QRScannerPage = () => {
   );
 };
 
-export default QRScannerPage; 
+const QRScannerPage = () => (
+  <Suspense fallback={null}>
+    <QRScannerPageContent />
+  </Suspense>
+);
+
+export default QRScannerPage;

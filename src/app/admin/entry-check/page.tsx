@@ -11,6 +11,7 @@ import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import CheckCircleIcon from '@/components/icon/CheckCircleIcon';
+import { WarningIcon } from '@/components/icon/AlertIcons';
 import XCircleIcon from '@/components/icon/XCircleIcon';
 import Spinner from '@/components/spinner/Spinner';
 import { useEntrySession, useUpdateEntrySessionStatus } from '@/hooks/api/useEntry';
@@ -29,6 +30,8 @@ const EntryCheckPage = () => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
   
   const [entrySessionId, setEntrySessionId] = useState<string>('');
+  // 이 화면에서 방금 입장확정한 세션인지 (이미 입장한 세션과 구분해 표시)
+  const [justConfirmedId, setJustConfirmedId] = useState<string | null>(null);
 
   // Entry Session 조회 훅
   const { data: entrySession, isLoading: isLoadingSession, error: sessionError } = useEntrySession(entrySessionId);
@@ -92,6 +95,7 @@ const EntryCheckPage = () => {
             status: EntrySessionStatus.Used,
           }, {
             onSuccess: () => {
+              setJustConfirmedId(entrySession.id);
               showToast({
                 message: '입장이 성공적으로 확정되었습니다.',
                 iconType: 'success',
@@ -288,8 +292,9 @@ const EntryCheckPage = () => {
                   </div>
                 )}
 
-                {/* 이미 사용된 경우 */}
+                {/* 이미 사용된 경우: 이 화면에서 방금 확정했으면 완료, 아니면 이미 입장한 티켓 경고 */}
                 {entrySession.status === 'used' && (
+                  justConfirmedId === entrySession.id ? (
                   <div>
                     <div className={`${
                       theme === 'dark' ? 'bg-green-900/20 border-green-700' :
@@ -303,7 +308,7 @@ const EntryCheckPage = () => {
                           theme === 'neon' ? 'text-green-200' :
                           'text-green-700'
                         }`}>
-                          입장이 이미 확정되었습니다
+                          입장확정이 완료되었습니다
                         </p>
                       </div>
                       <p className={`text-sm ${
@@ -311,11 +316,53 @@ const EntryCheckPage = () => {
                         theme === 'neon' ? 'text-green-300' :
                         'text-green-600'
                       }`}>
-                        모든 티켓이 이미 사용되었습니다.
+                        입장하셔도 됩니다.
                       </p>
                     </div>
                   </div>
+                  ) : (
+                  <div role="alert">
+                    <div className={`${
+                      theme === 'dark' ? 'bg-amber-900/30 border-amber-500' :
+                      theme === 'neon' ? 'bg-amber-900/40 border-amber-400' :
+                      'bg-amber-50 border-amber-400'
+                    } border-2 rounded-lg p-4 text-center`}>
+                      <div className="flex items-center justify-center mb-2">
+                        <WarningIcon className={`w-6 h-6 mr-2 ${
+                          theme === 'normal' ? 'text-amber-600' : 'text-amber-300'
+                        }`} />
+                        <p className={`font-bold text-lg ${
+                          theme === 'dark' ? 'text-amber-300' :
+                          theme === 'neon' ? 'text-amber-200' :
+                          'text-amber-800'
+                        }`}>
+                          이미 입장한 티켓이에요
+                        </p>
+                      </div>
+                      <p className={`text-sm font-medium ${
+                        theme === 'dark' ? 'text-amber-200' :
+                        theme === 'neon' ? 'text-amber-100' :
+                        'text-amber-700'
+                      }`}>
+                        이미 사용된 QR이에요. 중복 입장이니 입장을 막아 주세요.
+                      </p>
+                    </div>
+                  </div>
+                  )
                 )}
+
+                {/* 다음 QR 스캔 */}
+                <div className="mt-6">
+                  <Button
+                    theme={theme === 'normal' ? 'dark' : theme}
+                    onClick={() => router.push('/admin/qr-scanner?autostart=1')}
+                    padding='px-8 py-3 w-full'
+                    className="text-base font-semibold"
+                    reverse={theme === 'normal'}
+                  >
+                    다음 QR 스캔
+                  </Button>
+                </div>
               </ThemeDiv>
             )}
           </div>

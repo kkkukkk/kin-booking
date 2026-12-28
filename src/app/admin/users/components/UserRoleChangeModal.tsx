@@ -1,15 +1,17 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import Modal from '@/components/Modal';
 import Button from '@/components/base/Button';
 import { UserWithRoles } from '@/types/dto/user';
 import { UserRoleStatus, UserRoleStatusKo } from '@/types/model/userRole';
 import { formatPhoneNumber } from '@/util/phoneNumber';
+import { useAlert } from '@/providers/AlertProvider';
 
 interface UserRoleChangeModalProps {
   user: UserWithRoles;
   theme: string;
-  onRoleChange: (userId: string, newRole: UserRoleStatus) => void;
+  onRoleChange: (userId: string, newRole: UserRoleStatus) => void | Promise<void>;
   onResendEmail: (email: string) => void;
   onClose: () => void;
   viewerRole: UserRoleStatus;
@@ -24,6 +26,31 @@ const ROLE_OPTIONS = [
 
 const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose, viewerRole }: UserRoleChangeModalProps) => {
   const viewerIsMaster = viewerRole === UserRoleStatus.Master;
+  const { showAlert } = useAlert();
+  // 확인 창이 떠 있거나 변경을 처리하는 동안 역할 버튼 재클릭을 막는 잠금
+  const roleChangeLockRef = useRef(false);
+  const [isRoleChangePending, setIsRoleChangePending] = useState(false);
+
+  const handleRoleClick = async (newRole: UserRoleStatus) => {
+    if (!viewerIsMaster) return;
+    if (roleChangeLockRef.current) return;
+    if (user.userRoles?.roles?.roleCode === newRole) return;
+    roleChangeLockRef.current = true;
+    setIsRoleChangePending(true);
+    try {
+      const confirmed = await showAlert({
+        type: 'confirm',
+        title: '사용자 권한 변경',
+        message: `${user.name}님의 역할을 ${UserRoleStatusKo[newRole]}(으)로 바꿀까요?`,
+      });
+      if (confirmed) {
+        await onRoleChange(user.id, newRole);
+      }
+    } finally {
+      roleChangeLockRef.current = false;
+      setIsRoleChangePending(false);
+    }
+  };
   // 방어적 가드: MASTER/MANAGER 버튼은 호출자가 MASTER일 때만 보여준다 (MASTER가 아니면 MASTER·MANAGER 선택지 제외)
   const roleOptions = viewerIsMaster
     ? ROLE_OPTIONS
@@ -69,7 +96,8 @@ const UserRoleChangeModal = ({ user, theme, onRoleChange, onResendEmail, onClose
               <Button
                 key={role.value}
                 theme={user.userRoles?.roles?.roleCode === role.value ? 'neon' : (theme === 'normal' ? 'normal' : 'dark')}
-                onClick={() => onRoleChange(user.id, role.value)}
+                onClick={() => { void handleRoleClick(role.value); }}
+                disabled={isRoleChangePending}
                 fontSize="text-sm"
                 padding="px-3 py-2"
                 className="w-full font-semibold"
