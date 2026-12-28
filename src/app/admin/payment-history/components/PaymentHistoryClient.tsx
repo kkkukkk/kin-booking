@@ -36,6 +36,8 @@ const PaymentHistoryClient = () => {
     // 페이지네이션 상태
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
+    // 모바일에서 현재 페이지 합계를 접어 둔다 (md 이상에서는 항상 표시)
+    const [showPageStats, setShowPageStats] = useState(false);
 
     // 페이지 크기 옵션
     const pageSizeOptions = [20, 50, 100, 200];
@@ -310,78 +312,88 @@ const PaymentHistoryClient = () => {
                 {/* 전체 통계 */}
                 <div className="space-y-2">
                     <h3 className="text-sm font-medium text-gray-600">전체 통계</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className={`p-4 rounded-lg border ${
+                    <div className="grid grid-cols-3 gap-2 md:gap-4">
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-green-50 border-green-200 text-green-800'
                                 : 'bg-green-900/20 border-green-500/30 text-green-400' 
                         }`}>
-                            <h4 className="text-sm font-medium mb-1">총 입금</h4>
-                            <p className="text-xl font-bold">
+                            <h4 className="text-xs md:text-sm font-medium mb-1">총 입금</h4>
+                            <p className="text-sm md:text-xl font-bold break-all">
                                 {statsLoading ? '로딩 중...' : `${totalStats.totalPayment.toLocaleString()}원`}
                             </p>
                         </div>
-                        <div className={`p-4 rounded-lg border ${
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-red-50 border-red-200 text-red-800'
                                 : 'bg-red-900/20 border-red-500/30 text-red-400' 
                         }`}>
-                            <h4 className="text-sm font-medium mb-1">총 환불</h4>
-                            <p className="text-xl font-bold">
+                            <h4 className="text-xs md:text-sm font-medium mb-1">총 환불</h4>
+                            <p className="text-sm md:text-xl font-bold break-all">
                                 {statsLoading ? '로딩 중...' : `${totalStats.totalRefund.toLocaleString()}원`}
                             </p>
                         </div>
-                        <div className={`p-4 rounded-lg border ${
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-blue-50 border-blue-200 text-blue-800'
                                 : 'bg-blue-900/20 border-blue-500/30 text-blue-400' 
                         }`}>
-                            <h4 className="text-sm font-medium mb-1">순액</h4>
-                            <p className="text-xl font-bold">
+                            <h4 className="text-xs md:text-sm font-medium mb-1">순액</h4>
+                            <p className="text-sm md:text-xl font-bold break-all">
                                 {statsLoading ? '로딩 중...' : `${totalStats.netAmount.toLocaleString()}원`}
                             </p>
                         </div>
                     </div>
                 </div>
 
-                {/* 필터링된 통계 */}
+                {/* 현재 페이지 합계 (불러온 현재 페이지의 거래만 합산) */}
                 <div className="space-y-2">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                        <h3 className="text-sm font-medium text-gray-600">
-                            현재 구간 통계
-                        </h3>
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-medium text-gray-600">
+                                현재 페이지 합계
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowPageStats((prev) => !prev)}
+                                aria-expanded={showPageStats}
+                                className="md:hidden text-xs underline opacity-80"
+                            >
+                                {showPageStats ? '접기' : '펼치기'}
+                            </button>
+                        </div>
                         <div className="text-xs text-gray-500">
                             {getFilterInfo()} • {totalCount}건 중 현재 페이지 {transactions.length}건
                         </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className={`p-4 rounded-lg border ${
+                    <div className={`${showPageStats ? 'grid' : 'hidden'} md:grid grid-cols-3 gap-2 md:gap-4`}>
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-green-50/50 border-green-300 text-green-700'
                                 : 'bg-green-900/10 border-green-600/30 text-green-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">입금</h4>
-                            <p className="text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredStats.totalPayment.toLocaleString()}원
                             </p>
                         </div>
-                        <div className={`p-4 rounded-lg border ${
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-red-50/50 border-red-300 text-red-700'
                                 : 'bg-red-900/10 border-red-600/30 text-red-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">환불</h4>
-                            <p className="text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredStats.totalRefund.toLocaleString()}원
                             </p>
                         </div>
-                        <div className={`p-4 rounded-lg border ${
+                        <div className={`p-2 md:p-4 rounded-lg border ${
                             theme === 'normal' 
                                 ? 'bg-blue-50/50 border-blue-300 text-blue-700'
                                 : 'bg-blue-900/10 border-blue-600/30 text-blue-300' 
                         }`}>
                             <h4 className="text-sm font-medium mb-1">순액</h4>
-                            <p className="text-lg font-bold">
+                            <p className="text-sm md:text-lg font-bold break-all">
                                 {filteredNetAmount.toLocaleString()}원
                             </p>
                         </div>

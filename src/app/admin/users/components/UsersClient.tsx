@@ -439,10 +439,15 @@ const UsersClient = () => {
       {/* 테이블 상단 정보 영역 */}
       <div className="flex flex-col md:flex-row items-center justify-between px-6 py-2">
         {/* 총 개수 */}
-        <div className="flex-1 md:flex-2/3 flex justify-start mb-2 md:mb-0">
+        <div className="flex-1 md:flex-2/3 flex flex-col md:flex-row md:items-center gap-1 justify-start mb-2 md:mb-0">
                               <span className="text-sm text-gray-400">
                         총 {totalCount}명 중 {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, totalCount)}명 표시
                     </span>
+          {canChangeRoles && (
+            <span className="text-xs text-gray-400 md:ml-3">
+              사용자를 누르면 권한을 변경할 수 있어요.
+            </span>
+          )}
         </div>
 
         {/* 페이지 크기 선택 */}

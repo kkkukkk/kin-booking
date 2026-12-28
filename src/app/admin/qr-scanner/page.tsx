@@ -1,19 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import QRScanner from '@/components/QRScanner';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import Button from '@/components/base/Button';
 import { useSession } from '@/hooks/useSession';
 import useToast from '@/hooks/useToast';
 
-const QRScannerPage = () => {
+const QRScannerPageContent = () => {
   const router = useRouter();
   const { session } = useSession();
   const { showToast } = useToast();
   
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const autostart = searchParams.get('autostart') === '1';
+
+  const autostartTriggeredRef = useRef(false);
+  const hasUser = Boolean(session?.user);
+
+  // 입장 확인 화면의 "다음 QR 스캔"으로 들어오면 최초 1회만 스캐너를 바로 연다.
+  useEffect(() => {
+    if (autostart && hasUser && !autostartTriggeredRef.current) {
+      autostartTriggeredRef.current = true;
+      setIsScannerOpen(true);
+      // 쿼리를 지워 새로고침·뒤로가기 때 다시 자동으로 열리지 않게 한다.
+      router.replace('/admin/qr-scanner');
+    }
+  }, [autostart, hasUser, router]);
 
   // QR 스캔 결과 처리
   const handleQRScan = (data: string) => {
@@ -134,4 +149,10 @@ const QRScannerPage = () => {
   );
 };
 
-export default QRScannerPage; 
+const QRScannerPage = () => (
+  <Suspense fallback={null}>
+    <QRScannerPageContent />
+  </Suspense>
+);
+
+export default QRScannerPage;
