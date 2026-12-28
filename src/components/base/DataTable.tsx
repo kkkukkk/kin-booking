@@ -24,6 +24,8 @@ export interface DataTableProps<T> {
   className?: string;
   headerClassName?: string;
   rowClassName?: string;
+  /** 행·모바일 카드마다 추가로 적용할 클래스 (예: 탈퇴 회원 흐림) */
+  getRowClassName?: (item: T, index: number) => string;
   /** false면 행·모바일 카드의 hover 강조를 끈다 (기본 true) */
   rowHover?: boolean;
   onRowClick?: (item: T, index: number) => void;
@@ -50,6 +52,7 @@ function DataTable<T>({
   loadingMessage = '로딩 중...',
   className = '',
   rowClassName = '',
+  getRowClassName,
   rowHover = true,
   headerClassName = '',
   onRowClick,
@@ -207,7 +210,7 @@ function DataTable<T>({
                 {data.map((item, index) => (
                   <React.Fragment key={index}>
                     <motion.tr
-                      className={`${themeStyles.row} ${onRowClick ? 'cursor-pointer' : ''}`}
+                      className={`${themeStyles.row} ${onRowClick ? 'cursor-pointer' : ''} ${getRowClassName ? getRowClassName(item, index) : ''}`}
                       onClick={() => handleRowClick(item, index)}
                       transition={{ duration: 0.15 }}
                     >
@@ -253,7 +256,7 @@ function DataTable<T>({
             return (
               <div
                 key={index}
-                className={`${themeStyles.card} rounded p-3 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 mb-3 ${onRowClick ? 'cursor-pointer' : ''}`}
+                className={`${themeStyles.card} rounded p-3 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 mb-3 ${onRowClick ? 'cursor-pointer' : ''} ${getRowClassName ? getRowClassName(item, index) : ''}`}
                 onClick={() => handleRowClick(item, index)}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">{firstRow}</div>
@@ -265,7 +268,7 @@ function DataTable<T>({
           : data.map((item, index) => (
             <motion.div
               key={index}
-              className={`${themeStyles.card} rounded-xl p-5 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 ${onRowClick ? 'cursor-pointer' : ''}`}
+              className={`${themeStyles.card} rounded-xl p-5 shadow-sm ${rowHover ? 'hover:shadow-md' : ''} transition-shadow duration-200 ${onRowClick ? 'cursor-pointer' : ''} ${getRowClassName ? getRowClassName(item, index) : ''}`}
               onClick={() => handleRowClick(item, index)}
               transition={{ duration: 0.15 }}
             >

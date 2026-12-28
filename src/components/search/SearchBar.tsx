@@ -39,7 +39,16 @@ interface SearchBarProps {
       onChange: (value: string) => void;
       options: { value: string; label: string }[];
     };
+    /** 추가 셀렉트 (예: 로그인 수단). resetValue를 주면 리셋 시 그 값으로 되돌린다. */
+    extraSelect?: {
+      value: string;
+      onChange: (value: string) => void;
+      options: { value: string; label: string }[];
+      resetValue?: string;
+    };
   };
+  /** 리셋 시 상태 셀렉트를 되돌릴 값 (기본 '') */
+  statusResetValue?: string;
 }
 
 const SearchBar = ({
@@ -47,6 +56,7 @@ const SearchBar = ({
   icon = <FilterIcon />,
   initialOpen = false,
   filters,
+  statusResetValue = '',
 }: SearchBarProps) => {
   const theme = useAppSelector((state: RootState) => state.theme.current);
 
@@ -72,8 +82,9 @@ const SearchBar = ({
     setShowDatePicker(false); // datepicker 창 닫기
     if (filters.dateRange) filters.dateRange.onChange('', '');
     if (filters.keyword) filters.keyword.onChange('');
-    if (filters.status) filters.status.onChange('');
+    if (filters.status) filters.status.onChange(statusResetValue);
     if (filters.role) filters.role.onChange('');
+    if (filters.extraSelect) filters.extraSelect.onChange(filters.extraSelect.resetValue ?? '');
   };
 
   useEffect(() => {
@@ -165,6 +176,17 @@ const SearchBar = ({
                   onChange={filters.role.onChange}
                   options={filters.role.options}
                   placeholder="역할 선택"
+                  className="w-full md:w-1/5"
+                  theme={theme}
+                />
+              )}
+
+              {filters.extraSelect && (
+                <Select
+                  value={filters.extraSelect.value}
+                  onChange={filters.extraSelect.onChange}
+                  options={filters.extraSelect.options}
+                  placeholder="선택"
                   className="w-full md:w-1/5"
                   theme={theme}
                 />

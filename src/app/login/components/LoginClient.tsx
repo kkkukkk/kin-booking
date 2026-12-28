@@ -18,7 +18,9 @@ import ImageSlider from "@/components/slider/ImageSlider";
 import Skeleton from "@/components/base/Skeleton";
 import Link from "next/link";
 import { useSession } from "@/hooks/useSession";
-import { resolvePostLoginPath } from "@/api/onboarding";
+import { supabase } from "@/lib/supabaseClient";
+import { resolvePostLoginPath, TARGET_EMAIL_NOT_VERIFIED_PATH } from "@/api/onboarding";
+import { readLinkResume, saveLinkResume } from "@/util/linkResume";
 import { POST_LOGIN_REDIRECT_PARAM, clearPostLoginRedirect, rememberPostLoginRedirect, resolveRedirectAfterLogin } from "@/util/postLoginRedirect";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 // TODO: Google 로그인 비활성화 (2026-12-14, 재활성화 시 주석 해제)
@@ -40,6 +42,15 @@ const LoginClient = () => {
 	const { session, loading } = useSession();
 	const searchParams = useSearchParams();
 	const redirectParam = searchParams.get(POST_LOGIN_REDIRECT_PARAM);
+	const linkContextParam = searchParams.get('context');
+	// 연동 중 비밀번호를 재설정한 뒤 로그인 화면으로 온 경우의 안내 (인라인 로그인 실패 문구와는 무관)
+	const [linkResumeNotice, setLinkResumeNotice] = useState(false);
+
+	useEffect(() => {
+		if (linkContextParam === 'link' || readLinkResume()) {
+			setLinkResumeNotice(true);
+		}
+	}, [linkContextParam]);
 
 	// 예매 페이지 등에서 넘어온 돌아갈 경로를 저장해 둔다 (소셜 로그인 콜백에서도 사용)
 	useEffect(() => {
@@ -114,9 +125,23 @@ const LoginClient = () => {
 		setRedirecting(true);
 
 		resolvePostLoginPath(currentSession)
-			.then((path) => {
+			.then(async (path) => {
 				if (cancelled) return;
 				settled = true;
+				if (path === TARGET_EMAIL_NOT_VERIFIED_PATH) {
+					showToast({
+						iconType: 'error',
+						message: '이메일 인증이 완료되지 않은 계정이에요. 인증 메일을 확인하거나 관리자에게 문의해 주세요.',
+						autoCloseTime: 5000,
+					});
+					try {
+						await supabase.auth.signOut();
+					} catch {
+						// 로그아웃 실패해도 안내는 유지한다.
+					}
+					setRedirecting(false);
+					return;
+				}
 				// 기본 경로가 홈일 때만, 검증된 내부 경로가 있으면 그곳으로 돌아간다
 				router.replace(resolveRedirectAfterLogin(path, redirectParam));
 			})
@@ -185,10 +210,16 @@ const LoginClient = () => {
 					<Logo width={280} priority={true} className="max-w-[min(280px,70vw)]" />
 				</div>
 				<div className={"flex flex-col gap-2 flex-1 min-h-0 justify-center"}>
+					{linkResumeNotice && (
+						<p role="status" className={clsx('text-sm text-center leading-relaxed break-keep', mutedText)}>
+							비밀번호를 변경했다면 카카오 로그인 후 기존 계정 연동에서 이메일과 새 비밀번호를 입력해 주세요.
+						</p>
+					)}
 					<button
 						type="button"
 						onClick={() => {
 							resolvedSessionKeyRef.current = null;
+							if (linkResumeNotice) saveLinkResume('kakao');
 							kakaoLogin();
 						}}
 						disabled={authPending}

@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import { supabase } from '@/lib/supabaseClient';
+import useToast from '@/hooks/useToast';
 import { useSession } from '@/hooks/useSession';
 import { onboardingStatusQueryKey, useOnboardingStatus } from '@/hooks/api/useOnboarding';
 import { canonicalUserIdQueryKey } from '@/hooks/api/useCanonicalUser';
@@ -23,6 +24,7 @@ import Button from '@/components/base/Button';
 import { KakaoIcon } from '@/components/icon/KakaoIcon';
 import { GoogleIcon } from '@/components/icon/GoogleIcon';
 import SignupLinkForm from './SignupLinkForm';
+import { clearLinkResume, readLinkResume } from '@/util/linkResume';
 import clsx from 'clsx';
 
 const PROVIDER_LABEL: Record<SignupMethod, string> = {
@@ -41,7 +43,31 @@ const SignupCheckClient = () => {
 	const { data: onboardingStatus, isLoading: statusLoading, isError: statusError, refetch: refetchStatus } = useOnboardingStatus(!!session);
 	const [view, setView] = useState<CheckView>(null);
 	const [recovering, setRecovering] = useState(true);
+	const [finding, setFinding] = useState(false);
+	const [resumeNotice, setResumeNotice] = useState(false);
+	const resumeCheckedRef = useRef(false);
+	const { showToast } = useToast();
 	const isBusy = sessionLoading || statusLoading || recovering || !session;
+
+	const handleFindModeChange = useCallback((next: boolean) => {
+		setFinding(next);
+	}, []);
+
+	// 비밀번호 재설정 후 카카오로 다시 로그인해 돌아온 경우 기존 계정 연동 패널을 연다.
+	useEffect(() => {
+		if (isBusy || resumeCheckedRef.current || !session) return;
+		resumeCheckedRef.current = true;
+		const resumeProvider = readLinkResume();
+		if (!resumeProvider) return;
+		const method = getSignupMethodFromSession(session);
+		if (method === resumeProvider) {
+			setView('link');
+			setResumeNotice(true);
+		} else {
+			clearLinkResume();
+		}
+	}, [isBusy, session]);
+
 
 	useEffect(() => {
 		let cancelled = false;
@@ -63,6 +89,21 @@ const SignupCheckClient = () => {
 						: onboardingStatus;
 
 				if (cancelled) return;
+
+				if (status.socialMappingReason === 'TARGET_EMAIL_NOT_VERIFIED') {
+					showToast({
+						message: '이메일 인증이 완료되지 않은 계정이에요. 인증 메일을 확인하거나 관리자에게 문의해 주세요.',
+						iconType: 'error',
+						autoCloseTime: 5000,
+					});
+					try {
+						await supabase.auth.signOut();
+					} catch {
+						// 로그아웃 실패해도 안내는 유지한다.
+					}
+					router.replace('/login');
+					return;
+				}
 
 				await queryClient.invalidateQueries({ queryKey: onboardingStatusQueryKey });
 				await queryClient.invalidateQueries({ queryKey: canonicalUserIdQueryKey });
@@ -90,7 +131,7 @@ const SignupCheckClient = () => {
 		return () => {
 			cancelled = true;
 		};
-	}, [session, sessionLoading, statusLoading, onboardingStatus, router, queryClient]);
+	}, [session, sessionLoading, statusLoading, onboardingStatus, router, queryClient, showToast]);
 
 	if (isBusy) {
 		return (
@@ -136,6 +177,7 @@ const SignupCheckClient = () => {
 
 	const handleCancel = async () => {
 		clearPendingSocialAuthId();
+		clearLinkResume();
 		await supabase.auth.signOut();
 		router.replace('/login');
 	};
@@ -176,7 +218,7 @@ const SignupCheckClient = () => {
 				<div className={dividerClass} />
 			</div>
 
-			<div className="w-full flex flex-col md:flex-row gap-2">
+			<div className={clsx('w-full flex-col md:flex-row gap-2', finding && view === 'link' ? 'hidden' : 'flex')}>
 				<Button
 					width="w-full"
 					padding="px-2 py-2.5"
@@ -245,6 +287,9 @@ const SignupCheckClient = () => {
 							providerLabel={providerLabel}
 							socialAuthId={session.user.id}
 							defaultEmail={session.user.email ?? ''}
+							resumeNotice={resumeNotice}
+							onFindModeChange={handleFindModeChange}
+							onSignupNew={handleSignupContinue}
 						/>
 					</motion.div>
 				)}

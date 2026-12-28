@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     siteName: 'KIN',
     images: [
       {
-        url: '/images/logo_normal.png',
+        url: '/images/logo_normal.webp',
         width: 1200,
         height: 630,
         alt: 'KIN 공연 예매',
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'KIN',
     description: 'KIN 공연 예매 사이트입니다.',
-    images: ['/images/logo_normal.png'],
+    images: ['/images/logo_normal.webp'],
   },
   robots: {
     index: true,

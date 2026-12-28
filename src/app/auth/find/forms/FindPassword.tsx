@@ -4,13 +4,21 @@ import ThemeDiv from "@/components/base/ThemeDiv";
 import { motion } from "framer-motion";
 import { fadeSlideLeft, tabs } from "@/types/ui/motionVariants";
 import AnimatedText from "@/components/base/AnimatedText";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Input from "@/components/base/Input";
 import Button from "@/components/base/Button";
 import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import useToast from "@/hooks/useToast";
 import { supabase } from "@/lib/supabaseClient";
+import {
+	checkPasswordResetByEmailAndPhone,
+	KAKAO_ONLY_ACCOUNT_MESSAGE,
+	SOCIAL_ONLY_ACCOUNT_MESSAGE,
+} from "@/api/accountRecovery";
+import { useKakaoLogin } from "@/hooks/api/useAuth";
+import { KakaoIcon } from "@/components/icon/KakaoIcon";
+import clsx from "clsx";
 
 const FindPassword = () => {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
@@ -19,6 +27,10 @@ const FindPassword = () => {
 	const [checking, setChecking] = useState<boolean>(false);
 	const [hasResult, setHasResult] = useState<boolean | null>(null);
 	const { showToast } = useToast();
+	const [socialOnlyMessage, setSocialOnlyMessage] = useState<string | null>(null);
+	const [socialOnlyKakao, setSocialOnlyKakao] = useState(false);
+	const findLockRef = useRef(false);
+	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
 
 	const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const input = e.target.value;
@@ -38,58 +50,67 @@ const FindPassword = () => {
 	};
 
 	const handleFindPassword = async () => {
-		const digits = phoneNumber.replace(/[^0-9]/g, '');
+		if (findLockRef.current) return;
+		const normalizedEmail = email.trim().toLowerCase();
 
+		findLockRef.current = true;
 		setChecking(true);
+		setSocialOnlyMessage(null);
+		setHasResult(null);
 
-		const { data, error } = await supabase.rpc('check_user_exists', {
-			input_email: email,
-			input_phone: digits,
-		});
+		try {
+			const account = await checkPasswordResetByEmailAndPhone(normalizedEmail, phoneNumber);
 
-		setChecking(false);
-
-		if (error) {
-			console.error("에러:", error.message);
-			showToast({
-				message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
-				autoCloseTime: 3000,
-				iconType: "error",
-			});
-			setHasResult(null);
-			return;
-		} else {
-			if (data) {
-				// 인증 후 패스워드 변경 페이지로 이동
-				const { error } = await supabase.auth.resetPasswordForEmail(email, {
-					redirectTo: 'https://kin-booking.vercel.app/auth/reset-password?source=password',
-					//redirectTo: 'http://localhost:3000/auth/reset-password?source=password',
-				});
-
-				if (error) {
-					console.error("비밀번호 재설정 메일 전송 실패:", error.message);
-					showToast({
-						message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
-						autoCloseTime: 3000,
-						iconType: "error",
-					});
-					setHasResult(null);
-				} else {
-					showToast({
-						message: "비밀번호 재 설정 메일을 보냈어요. 변경 후 이용해주세요!",
-						autoCloseTime: 3000,
-						iconType: "success",
-					});
-					setHasResult(true);
-				}
-			} else {
+			if (!account.matched) {
 				showToast({
 					message: "입력한 정보로 가입된 계정이 없는 것 같아요.",
 					autoCloseTime: 3000,
 					iconType: "error",
 				});
 				setHasResult(false);
+				return;
 			}
+
+			if (!account.hasEmailLogin) {
+				// 이메일 로그인이 없는 계정은 재설정 메일을 보내지 않고 소셜 로그인을 안내한다.
+				const kakao = account.providers.includes("kakao");
+				setSocialOnlyKakao(kakao);
+				setSocialOnlyMessage(kakao ? KAKAO_ONLY_ACCOUNT_MESSAGE : SOCIAL_ONLY_ACCOUNT_MESSAGE);
+				return;
+			}
+
+			const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+				redirectTo: 'https://kin-booking.vercel.app/auth/reset-password?source=password',
+				//redirectTo: 'http://localhost:3000/auth/reset-password?source=password',
+			});
+
+			if (error) {
+				console.error("비밀번호 재설정 메일 전송 실패:", error.message);
+				showToast({
+					message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
+					autoCloseTime: 3000,
+					iconType: "error",
+				});
+				setHasResult(null);
+			} else {
+				showToast({
+					message: "비밀번호 재 설정 메일을 보냈어요. 변경 후 이용해주세요!",
+					autoCloseTime: 3000,
+					iconType: "success",
+				});
+				setHasResult(true);
+			}
+		} catch (error) {
+			console.error("비밀번호 찾기 확인 실패:", error);
+			showToast({
+				message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
+				autoCloseTime: 3000,
+				iconType: "error",
+			});
+			setHasResult(null);
+		} finally {
+			setChecking(false);
+			findLockRef.current = false;
 		}
 	}
 
@@ -160,6 +181,27 @@ const FindPassword = () => {
 				>
 
 					{(hasResult !== null && hasResult === false) && <span className="text-red-400">해당하는 계정이 없어요!</span>}
+					{socialOnlyMessage && (
+						<div className="flex flex-col gap-3" role="status">
+							<p>{socialOnlyMessage}</p>
+							{socialOnlyKakao && (
+								<button
+									type="button"
+									onClick={() => kakaoLogin()}
+									disabled={kakaoLoginPending}
+									className={clsx(
+										'w-full min-h-[44px] rounded-md py-2.5 text-base font-semibold transition-opacity',
+										'flex items-center justify-center gap-2',
+										'bg-[#FEE500] text-[#191919] hover:opacity-90',
+										kakaoLoginPending && 'opacity-60 cursor-not-allowed',
+									)}
+								>
+									<KakaoIcon className="w-5 h-5 shrink-0" />
+									카카오로 로그인하기
+								</button>
+							)}
+						</div>
+					)}
 				</div>
 			</motion.div>
 		</ThemeDiv>

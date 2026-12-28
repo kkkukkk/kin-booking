@@ -2,6 +2,10 @@ import { supabase } from '@/lib/supabaseClient';
 import { clearPendingSocialAuthId } from '@/constants/authMapping';
 import { SignupMethod } from '@/types/model/signupMethod';
 import { EnsureSocialMappingResult, LinkSocialToExistingAccountResult } from '@/types/model/authMapping';
+import { logAuthError, toAuthErrorCode } from '@/api/authErrorLog';
+
+const toLogProvider = (provider: SignupMethod): 'email' | 'kakao' | 'google' | null =>
+	provider === 'kakao' || provider === 'google' || provider === 'email' ? provider : null;
 
 /** auth.uid() → public.users.id (매핑 없으면 auth.uid() 그대로) */
 export const fetchCanonicalUserId = async (): Promise<string | null> => {
@@ -28,6 +32,15 @@ export const linkSocialToExistingAccountByMapping = async (
 	});
 
 	if (error) {
+		void logAuthError({
+			eventType: 'account_link_failed',
+			provider: toLogProvider(provider),
+			errorCode: toAuthErrorCode(error, 'LINK_RPC_FAILED'),
+			metadata: { source: 'auth_mapping', stage: 'link_social_rpc', flow: 'account_link' },
+		});
+		if (error.message?.includes('TARGET_EMAIL_NOT_VERIFIED')) {
+			throw new Error('TARGET_EMAIL_NOT_VERIFIED');
+		}
 		if (error.message?.includes('INVALID_PROVIDER')) {
 			throw new Error('INVALID_PROVIDER');
 		}
@@ -64,12 +77,51 @@ export const linkAccountByMapping = async ({
 		p_email: email,
 	});
 
-	if (statusError) throw statusError;
-	if (!status) throw new Error('USER_NOT_FOUND');
-	if (status !== 'active') throw new Error('ACCOUNT_NOT_ACTIVE');
+	if (statusError) {
+		void logAuthError({
+			eventType: 'account_link_failed',
+			provider: toLogProvider(provider),
+			errorCode: toAuthErrorCode(statusError, 'STATUS_CHECK_FAILED'),
+			metadata: { source: 'signup_check', stage: 'check_user_status', flow: 'account_link' },
+		});
+		throw statusError;
+	}
+	if (!status) {
+		void logAuthError({
+			eventType: 'account_link_blocked',
+			provider: toLogProvider(provider),
+			errorCode: 'USER_NOT_FOUND',
+			metadata: { source: 'signup_check', stage: 'check_user_status', reason: 'USER_NOT_FOUND', flow: 'account_link' },
+		});
+		throw new Error('USER_NOT_FOUND');
+	}
+	if (status !== 'active') {
+		void logAuthError({
+			eventType: 'account_link_blocked',
+			provider: toLogProvider(provider),
+			errorCode: 'ACCOUNT_NOT_ACTIVE',
+			metadata: { source: 'signup_check', stage: 'check_user_status', reason: 'ACCOUNT_NOT_ACTIVE', flow: 'account_link' },
+		});
+		throw new Error('ACCOUNT_NOT_ACTIVE');
+	}
 
 	const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
 	if (signInError) {
+		void logAuthError({
+			eventType: 'account_link_failed',
+			provider: toLogProvider(provider),
+			errorCode: signInError.message === 'Invalid login credentials'
+				? 'INVALID_CREDENTIALS'
+				: signInError.message === 'Email not confirmed'
+					? 'EMAIL_NOT_CONFIRMED'
+					: toAuthErrorCode(signInError, 'SIGN_IN_FAILED'),
+			metadata: {
+				source: 'signup_check',
+				stage: 'email_sign_in',
+				flow: 'account_link',
+				...(typeof signInError.status === 'number' ? { http_status: signInError.status } : {}),
+			},
+		});
 		if (signInError.message === 'Invalid login credentials') {
 			throw new Error('INVALID_CREDENTIALS');
 		}
@@ -103,6 +155,11 @@ export const ensureSocialMappingByEmail = async (): Promise<EnsureSocialMappingR
 		if (error.message?.includes('does not exist')) {
 			return { linked: false, reason: 'RPC_NOT_DEPLOYED' };
 		}
+		void logAuthError({
+			eventType: 'social_mapping_sync_failed',
+			errorCode: toAuthErrorCode(error, 'MAPPING_SYNC_FAILED'),
+			metadata: { source: 'auth_mapping', stage: 'ensure_social_mapping', flow: 'social_login' },
+		});
 		throw error;
 	}
 
@@ -112,6 +169,15 @@ export const ensureSocialMappingByEmail = async (): Promise<EnsureSocialMappingR
 
 	const row = data as Record<string, unknown>;
 	const provider = row.provider;
+	const reason = typeof row.reason === 'string' ? row.reason : undefined;
+	if (reason === 'TARGET_EMAIL_NOT_VERIFIED') {
+		void logAuthError({
+			eventType: 'social_mapping_blocked',
+			provider: provider === 'kakao' || provider === 'google' ? provider : null,
+			errorCode: 'TARGET_EMAIL_NOT_VERIFIED',
+			metadata: { source: 'auth_mapping', stage: 'ensure_social_mapping', reason: 'TARGET_EMAIL_NOT_VERIFIED', flow: 'social_login' },
+		});
+	}
 	return {
 		linked: Boolean(row.linked),
 		synced: Boolean(row.synced),
@@ -121,7 +187,7 @@ export const ensureSocialMappingByEmail = async (): Promise<EnsureSocialMappingR
 				? provider
 				: undefined,
 		profileCompleted: Boolean(row.profileCompleted ?? row.profilecompleted),
-		reason: typeof row.reason === 'string' ? row.reason : undefined,
+		reason,
 	};
 };
 

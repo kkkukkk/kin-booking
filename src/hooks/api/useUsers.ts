@@ -21,6 +21,9 @@ import { PaginationParams } from "@/util/pagination/type";
 import { useSession } from '@/hooks/useSession';
 import { useNeedsOnboarding } from '@/hooks/api/useOnboarding';
 import { useAppUserId } from '@/hooks/api/useCanonicalUser';
+import { adminConfirmUserEmail, anonymizeWithdrawnUser, fetchUserManagementInfo } from '@/api/userManagement';
+import { AnonymizeWithdrawnUserResult, UserManagementInfoResult } from '@/types/model/userManagement';
+import { AdminConfirmUserEmailResult } from '@/api/userManagement';
 
 // 유저 검색 hook
 export const useUsers = (params?: PaginationParams & FetchUserDto) => {
@@ -182,6 +185,47 @@ export const useUpdateUserRole = () => {
 		},
 		onError: (error: Error) => {
 			console.error('사용자 역할 변경 실패:', error.message);
+		},
+	});
+};
+
+export const USER_MANAGEMENT_INFO_QUERY_KEY = 'user-management-info';
+
+/** 관리자 회원 관리 정보. 실패해도 throw하지 않고 available=false를 돌려준다. */
+export const useUserManagementInfo = (userIds: string[], enabled = true) => {
+	return useQuery<UserManagementInfoResult, Error>({
+		queryKey: [USER_MANAGEMENT_INFO_QUERY_KEY, userIds],
+		queryFn: () => fetchUserManagementInfo(userIds),
+		enabled: enabled && userIds.length > 0,
+		retry: false,
+		staleTime: 30 * 1000,
+	});
+};
+
+/** MASTER 전용 탈퇴 회원 단건 개인정보 파기 */
+export const useAnonymizeWithdrawnUser = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation<AnonymizeWithdrawnUserResult, Error, string>({
+		mutationFn: (userId: string) => anonymizeWithdrawnUser(userId),
+		onSettled: () => {
+			queryClient.invalidateQueries({ queryKey: ['users'] });
+			queryClient.invalidateQueries({ queryKey: [USER_MANAGEMENT_INFO_QUERY_KEY] });
+			queryClient.invalidateQueries({ queryKey: ['user'] });
+		},
+	});
+};
+
+/** MASTER 전용 수동 이메일 인증 완료 */
+export const useAdminConfirmUserEmail = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation<AdminConfirmUserEmailResult, Error, string>({
+		mutationFn: (userId: string) => adminConfirmUserEmail(userId),
+		onSettled: () => {
+			queryClient.invalidateQueries({ queryKey: ['users'] });
+			queryClient.invalidateQueries({ queryKey: [USER_MANAGEMENT_INFO_QUERY_KEY] });
+			queryClient.invalidateQueries({ queryKey: ['user'] });
 		},
 	});
 };
