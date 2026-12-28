@@ -36,7 +36,7 @@ const ReservationsTab = () => {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const { appUserId } = useAppUserId();
-	const { data: reservations, isLoading: reservationsLoading } = useReservationsByUserId(appUserId ?? '');
+	const { data: reservations, isLoading: reservationsLoading, isError: reservationsError, refetch: refetchReservations } = useReservationsByUserId(appUserId ?? '');
 	const { data: paymentAccounts } = useActivePaymentAccounts();
 	const { mutate: cancelReservation, isPending: isCancelling } = useCancelPendingReservation();
 	const { showAlert } = useAlert();
@@ -81,6 +81,58 @@ const ReservationsTab = () => {
 		newUrl.searchParams.set('filter', filterKey);
 		router.replace(newUrl.pathname + newUrl.search);
 	};
+
+	// 로딩 중에는 빈 상태 대신 스켈레톤 표시
+	if (reservationsLoading) {
+		const skeletonBlock = theme === "normal"
+			? "bg-gray-200"
+			: theme === "dark"
+				? "bg-gray-700"
+				: "bg-cyan-900/40";
+		return (
+			<>
+				<ReservationsGuide />
+				<div className="space-y-0 md:space-y-0.5" role="status" aria-busy="true" aria-label="예매 내역을 불러오는 중">
+					{[0, 1].map((i) => (
+						<ThemeDiv
+							key={i}
+							className={clsx("p-4", i === 0 ? "rounded-t" : "rounded-b")}
+							isChildren
+						>
+							<div className="animate-pulse" aria-hidden="true">
+								<div className={clsx("h-6 w-2/3 rounded mb-4", skeletonBlock)} />
+								<div className={clsx("h-20 rounded-lg mb-4", skeletonBlock)} />
+								<div className={clsx("h-10 rounded-lg", skeletonBlock)} />
+							</div>
+						</ThemeDiv>
+					))}
+				</div>
+			</>
+		);
+	}
+
+	// 조회 실패
+	if (reservationsError) {
+		return (
+			<>
+				<ReservationsGuide />
+				<ThemeDiv className="p-8 text-center rounded flex flex-col items-center justify-center" isChildren role="alert">
+					<h3 className="text-base font-bold mb-3">예매 내역을 불러오지 못했어요</h3>
+					<p className="text-sm opacity-70 mb-6 leading-relaxed">
+						잠시 후 다시 시도해 주세요.
+					</p>
+					<Button
+						onClick={() => { void refetchReservations(); }}
+						theme="dark"
+						padding="px-6 py-2"
+						className="w-full md:w-auto"
+					>
+						다시 시도
+					</Button>
+				</ThemeDiv>
+			</>
+		);
+	}
 
 	if (displayReservations.length === 0) {
 		return (
@@ -184,7 +236,15 @@ const ReservationsTab = () => {
 								isCancelling={isCancelling}
 							/>
 						))
-						: null}
+						: (
+							<ThemeDiv className="p-8 text-center rounded" isChildren>
+								<p className="text-sm opacity-70">
+									{activeFilter === ReservationStatus.Confirmed && '확정된 예매가 없어요'}
+									{activeFilter === ReservationStatus.Pending && '대기 중인 예매가 없어요'}
+									{activeFilter === ReservationStatus.Voided && '취소된 예매가 없어요'}
+								</p>
+							</ThemeDiv>
+						)}
 				</AnimatePresence>
 			</div>
 		</>

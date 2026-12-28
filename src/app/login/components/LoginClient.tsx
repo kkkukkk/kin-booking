@@ -147,7 +147,12 @@ const LoginClient = () => {
 	}, [loading, sessionKey, router, showToast, redirectParam]);
 
 	if (loading || redirecting) {
-		return null;
+		return (
+			<div className="min-h-[40vh] flex flex-col items-center justify-center gap-3 px-4" role="status" aria-live="polite">
+				<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-current opacity-60" aria-hidden="true" />
+				<p className="text-sm text-center opacity-70">확인하는 중이에요…</p>
+			</div>
+		);
 	}
 
 	const divider = (label: string) => (
@@ -221,6 +226,8 @@ const LoginClient = () => {
 
 					<Input
 						placeholder="이메일"
+						type="email"
+						autoComplete="email"
 						name={"email"}
 						fontSize={"text-base"}
 						theme={theme}
@@ -231,6 +238,7 @@ const LoginClient = () => {
 					/>
 					<InputWithPasswordToggle
 						placeholder="비밀번호"
+						autoComplete="current-password"
 						name={"password"}
 						fontSize={"text-base"}
 						theme={theme}

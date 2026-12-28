@@ -90,6 +90,7 @@ const Password = ({
 			>
 				<InputWithPasswordToggle
 					type={"password"}
+					autoComplete="new-password"
 					name={"password"}
 					placeholder={"비밀번호를 입력해주세요."}
 					theme={theme}
@@ -99,6 +100,7 @@ const Password = ({
 				/>
 				<InputWithPasswordToggle
 					type={"password"}
+					autoComplete="new-password"
 					name={"confirmPassword"}
 					placeholder={"동일한 비밀번호를 입력해주세요."}
 					className={"font text-md md:text-lg"}

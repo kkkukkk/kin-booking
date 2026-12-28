@@ -19,6 +19,7 @@ interface ConfirmationStepProps {
   onTransfer: () => void;
   onBack: () => void;
   isTransferring: boolean;
+  isTransferDone: boolean;
   theme: Theme;
 }
 
@@ -30,6 +31,7 @@ const ConfirmationStep = ({
   onTransfer,
   onBack,
   isTransferring,
+  isTransferDone,
   theme
 }: ConfirmationStepProps) => {
   const router = useRouter();
@@ -134,14 +136,14 @@ const ConfirmationStep = ({
       <div className="space-y-3">
         <Button
           onClick={handleTransfer}
-          disabled={isTransferring}
+          disabled={isTransferring || isTransferDone}
           theme={theme === "normal" ? "dark" : theme}
           padding="py-3"
           fontSize='text-sm'
           className="font-semibold w-full"
           reverse={theme === 'normal'}
         >
-          {isTransferring ? '양도 중...' : '양도하기'}
+          {isTransferDone ? '양도 완료' : isTransferring ? '양도 중...' : '양도하기'}
         </Button>
         <Button
           onClick={handleCancel}

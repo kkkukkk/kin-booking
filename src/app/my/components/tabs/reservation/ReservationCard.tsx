@@ -219,6 +219,11 @@ const ReservationCard = ({
 										"text-white"
 							)}>
 								{reservation.quantity}매
+								{reservation.status === ReservationStatus.Pending && (
+									<span className="opacity-70">
+										{" · 입금 "}{((reservation.events?.ticketPrice || 0) * reservation.quantity).toLocaleString()}원
+									</span>
+								)}
 							</div>
 						</div>
 					</div>
@@ -234,7 +239,7 @@ const ReservationCard = ({
 							darkBg: "bg-green-900/20"
 						},
 						[ReservationStatus.Pending]: {
-							message: "예매 승인을 기다리고 있어요!",
+							message: "입금 확인 후 예매가 확정돼요",
 							dotColor: "bg-yellow-500",
 							normalBg: "bg-yellow-50",
 							darkBg: "bg-yellow-900/20"

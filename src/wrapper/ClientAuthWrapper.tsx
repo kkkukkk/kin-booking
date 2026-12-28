@@ -1,13 +1,15 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from '@/hooks/useSession';
 import useToast from '@/hooks/useToast';
 import { useCurrentUser } from '@/hooks/api/useUsers';
 import { useNeedsOnboarding } from '@/hooks/api/useOnboarding';
 import { isOnboardingAllowedPath, SIGNUP_CHECK_PATH } from '@/constants/onboarding';
 import { buildLoginPath, rememberPostLoginRedirect } from '@/util/postLoginRedirect';
+import { supabase } from '@/lib/supabaseClient';
+import { isRecoverySessionActive, signOutRecoverySession, subscribeRecoverySession } from '@/util/recoverySession';
 
 /** 비로그인 열람 가능. `/events/:id/reservation` 등은 제외 */
 const isPublicPath = (pathname: string | null | undefined) => {
@@ -30,6 +32,8 @@ const isPublicPath = (pathname: string | null | undefined) => {
 	return false;
 };
 
+const RESET_PASSWORD_PATH = '/auth/reset-password';
+
 const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	const pathname = usePathname();
 	const router = useRouter();
@@ -42,6 +46,42 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 	const isLoggingOut = typeof window !== 'undefined' && localStorage.getItem('isLoggingOut') === '1';
 
 	const [ready, setReady] = useState(false);
+
+	// recovery(비밀번호 재설정) 세션 표시. 다른 탭에서 바뀌어도 반영한다.
+	const [recoveryActive, setRecoveryActive] = useState(false);
+	const [recoveryChecked, setRecoveryChecked] = useState(false);
+	const recoverySignOutRef = useRef(false);
+	const recoveryFailedRef = useRef(false);
+
+	useEffect(() => {
+		const sync = () => setRecoveryActive(isRecoverySessionActive());
+		sync();
+		setRecoveryChecked(true);
+		return subscribeRecoverySession(sync);
+	}, []);
+
+	const isRecoveryIsolated = recoveryActive && pathname !== RESET_PASSWORD_PATH;
+
+	useEffect(() => {
+		if (!isRecoveryIsolated) {
+			recoveryFailedRef.current = false;
+			return;
+		}
+		if (recoverySignOutRef.current || recoveryFailedRef.current) return;
+		recoverySignOutRef.current = true;
+
+		void signOutRecoverySession(() => supabase.auth.signOut()).then((signedOut) => {
+			recoverySignOutRef.current = false;
+			if (signedOut) {
+				setRecoveryActive(isRecoverySessionActive());
+				router.replace('/login?loggedOut=1');
+				return;
+			}
+			// 재시도까지 실패: 표시는 남겨 두고, 이 화면에서는 다시 시도하지 않아 리다이렉트 반복을 막는다.
+			recoveryFailedRef.current = true;
+			console.error('비밀번호 재설정 세션 로그아웃에 실패했어요.');
+		});
+	}, [isRecoveryIsolated, router]);
 
 	const isAdminPath = pathname?.startsWith('/admin');
 	const {
@@ -116,6 +156,9 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 			router.replace(SIGNUP_CHECK_PATH);
 		}
 	}, [loading, onboardingLoading, onboardingError, isLoggedIn, needsOnboarding, pathname, router, isLoggingOut, isLoggedOut]);
+
+	// recovery 세션은 재설정 페이지 밖에서 화면을 보여 주지 않는다.
+	if (!recoveryChecked || isRecoveryIsolated) return null;
 
 	if (isLoggingOut || isLoggedOut) return <>{children}</>;
 
