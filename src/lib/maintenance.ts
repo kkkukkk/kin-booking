@@ -27,3 +27,71 @@ export const isSiteMaintenanceEnabled = async (): Promise<boolean> => {
 		return false;
 	}
 };
+
+/** 점검 모드 우회 쿠키 이름 */
+export const MAINTENANCE_BYPASS_COOKIE = 'kin_maintenance_bypass';
+
+const MAINTENANCE_BYPASS_COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7일
+
+/** 우회 토큰. 미설정이거나 공백뿐이면 null (우회 기능 비활성화) */
+export const getMaintenanceBypassToken = (): string | null => {
+	const token = process.env.MAINTENANCE_BYPASS_TOKEN?.trim();
+	return token ? token : null;
+};
+
+/**
+ * 상수 시간 문자열 비교.
+ * 길이가 달라도 더 긴 쪽 길이만큼 루프를 돌고, 길이 차이도 결과에 반영한다.
+ */
+export const timingSafeEqualString = (a: string, b: string): boolean => {
+	const length = Math.max(a.length, b.length);
+	let diff = a.length ^ b.length;
+	for (let i = 0; i < length; i += 1) {
+		const charA = i < a.length ? a.charCodeAt(i) : 0;
+		const charB = i < b.length ? b.charCodeAt(i) : 0;
+		diff |= charA ^ charB;
+	}
+	return diff === 0;
+};
+
+/** 쿠키에 저장할 값: SHA-256(`kin-bypass:${token}`) hex. 평문 토큰은 저장하지 않는다. */
+export const createMaintenanceBypassDigest = async (token: string): Promise<string> => {
+	const data = new TextEncoder().encode(`kin-bypass:${token}`);
+	const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+	return Array.from(new Uint8Array(hashBuffer))
+		.map((byte) => byte.toString(16).padStart(2, '0'))
+		.join('');
+};
+
+/** 요청의 bypass 값이 설정된 토큰과 일치하는지 (토큰 미설정이면 항상 false) */
+export const isMaintenanceBypassTokenMatch = async (value: string | null): Promise<boolean> => {
+	const token = getMaintenanceBypassToken();
+	if (!token || value === null) return false;
+	// 길이 노출을 줄이기 위해 다이제스트끼리 비교한다.
+	const [valueDigest, tokenDigest] = await Promise.all([
+		createMaintenanceBypassDigest(value),
+		createMaintenanceBypassDigest(token),
+	]);
+	return timingSafeEqualString(valueDigest, tokenDigest);
+};
+
+/** 쿠키 값이 현재 토큰의 다이제스트와 일치하는지 (토큰 교체 시 기존 쿠키 무효) */
+export const isMaintenanceBypassCookieValid = async (cookieValue: string | undefined): Promise<boolean> => {
+	const token = getMaintenanceBypassToken();
+	if (!token || !cookieValue) return false;
+	const expected = await createMaintenanceBypassDigest(token);
+	return timingSafeEqualString(cookieValue, expected);
+};
+
+export const getMaintenanceBypassCookieOptions = () => ({
+	httpOnly: true,
+	sameSite: 'lax' as const,
+	secure: process.env.NODE_ENV === 'production',
+	path: '/',
+	maxAge: MAINTENANCE_BYPASS_COOKIE_MAX_AGE,
+});
+
+export const getMaintenanceBypassCookieClearOptions = () => ({
+	...getMaintenanceBypassCookieOptions(),
+	maxAge: 0,
+});

@@ -85,6 +85,9 @@ export default function MaintenanceModeManager() {
 				<p className="text-xs text-gray-500">
 					비상 차단: Vercel 환경변수 MAINTENANCE_FORCE=true (DB 설정보다 우선)
 				</p>
+				<p className="text-xs text-gray-500">
+					특정 사용자 우회: Vercel 환경변수 MAINTENANCE_BYPASS_TOKEN 설정 후 /?bypass=토큰 접속 (해제: /?bypass=clear)
+				</p>
 			</ThemeDiv>
 		</motion.div>
 	);
