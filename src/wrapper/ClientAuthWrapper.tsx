@@ -7,6 +7,7 @@ import useToast from '@/hooks/useToast';
 import { useCurrentUser } from '@/hooks/api/useUsers';
 import { useNeedsOnboarding } from '@/hooks/api/useOnboarding';
 import { isOnboardingAllowedPath, SIGNUP_CHECK_PATH } from '@/constants/onboarding';
+import { buildLoginPath, rememberPostLoginRedirect } from '@/util/postLoginRedirect';
 
 /** 비로그인 열람 가능. `/events/:id/reservation` 등은 제외 */
 const isPublicPath = (pathname: string | null | undefined) => {
@@ -92,15 +93,20 @@ const ClientAuthWrapper = ({ children }: { children: React.ReactNode }) => {
 					iconType: 'error',
 					autoCloseTime: 3000,
 				});
+				// 로그인 뒤 원래 페이지로 돌아올 수 있게 현재 경로(쿼리 포함)를 넘긴다. 내부 상대 경로만 허용된다.
+				const search = searchParams.toString();
+				const returnPath = pathname ? `${pathname}${search ? `?${search}` : ''}` : null;
+				rememberPostLoginRedirect(returnPath);
+				const loginPath = buildLoginPath(returnPath);
 				setTimeout(() => {
-					router.replace('/login');
+					router.replace(loginPath);
 				}, 100);
 				return;
 			}
 
 			setReady(true);
 		}
-	}, [loading, isLoggedIn, pathname, pathIsPublic, router, showToast, isLoggedOut, isLoggingOut]);
+	}, [loading, isLoggedIn, pathname, pathIsPublic, router, showToast, isLoggedOut, isLoggingOut, searchParams]);
 
 	useEffect(() => {
 		if (loading || onboardingLoading || onboardingError || !isLoggedIn || isLoggingOut || isLoggedOut) return;

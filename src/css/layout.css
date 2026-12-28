@@ -62,12 +62,6 @@
     grid-area: footer-right;
 }
 
-/* PC/태블릿 (769px 이상) */
-@media (min-width: 769px) {
-    /* PC/태블릿용 스타일 */
-
-}
-
 /* 모바일 세로 (<=768px, portrait) */
 @media (max-width: 768px) and (orientation: portrait) {
 
@@ -86,7 +80,7 @@
     }
 }
 
-/* 모바일 가로 (<=768px, landscape) */
+/* 모바일 가로 (<=1024px, landscape) */
 @media (max-width: 1024px) and (orientation: landscape) {
 
     /* 모바일 가로용 스타일 */

@@ -22,6 +22,7 @@ import ProgressBar from '@/components/base/ProgressBar';
 import { SIGNUP_CHECK_PATH } from '@/constants/onboarding';
 import clsx from 'clsx';
 import useToast from '@/hooks/useToast';
+import { resolveRedirectAfterLogin } from '@/util/postLoginRedirect';
 
 const getInitialName = (session: NonNullable<ReturnType<typeof useSession>['session']>) =>
 	(session.user.user_metadata?.display_name as string | undefined) ??
@@ -200,7 +201,7 @@ const SignupOnboardingClient = () => {
 				iconType: 'success',
 				autoCloseTime: 3000,
 			});
-			router.replace('/');
+			router.replace(resolveRedirectAfterLogin('/'));
 		} catch (error) {
 			const message = error instanceof Error ? error.message : '';
 

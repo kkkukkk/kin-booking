@@ -271,7 +271,7 @@ const MainClient = () => {
       <MainEventSection title="지금 공연 중" events={nowShowingEvents} theme={theme} variant="large" />
       <MainEventSection title="곧 만나볼 공연" events={waitingEvents} theme={theme} variant="small" />
 
-      {(!openEvents || openEvents.length === 0) && (!waitingEvents || waitingEvents.length === 0) && (
+      {(!nowShowingEvents || nowShowingEvents.length === 0) && (!waitingEvents || waitingEvents.length === 0) && (
         <div className="flex flex-col items-center justify-center py-8 bg-gradient-to-br from-black/40 to-green-900/30 rounded-xl shadow-lg">
           <div className="text-lg mb-2 text-white font-semibold">현재 준비 중인 공연이 없어요</div>
           <div className="text-sm text-white/70">곧 새로운 음악으로 찾아뵙겠습니다</div>

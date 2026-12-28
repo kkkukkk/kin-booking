@@ -14,6 +14,7 @@ import { getSignupMethodFromSession, prepareSocialLoginSession } from '@/api/onb
 import { SIGNUP_ONBOARDING_PATH } from '@/constants/onboarding';
 import { setPendingSocialAuthId, clearPendingSocialAuthId } from '@/constants/authMapping';
 import { isOnboardingComplete } from '@/types/model/onboarding';
+import { resolveRedirectAfterLogin } from '@/util/postLoginRedirect';
 import { SignupMethod } from '@/types/model/signupMethod';
 import { fadeSlideDownSm, tabs } from '@/types/ui/motionVariants';
 import { authSoftPanelClass } from '@/util/onboardingUi';
@@ -68,7 +69,7 @@ const SignupCheckClient = () => {
 
 				if (isOnboardingComplete(status)) {
 					clearPendingSocialAuthId();
-					router.replace('/');
+					router.replace(resolveRedirectAfterLogin('/'));
 					return;
 				}
 

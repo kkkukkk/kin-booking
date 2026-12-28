@@ -32,6 +32,7 @@ import RefundForm from './RefundForm';
 import TicketComparisonInfo from './TicketComparisonInfo';
 import { getPermissionErrorMessage } from '@/util/permissionError';
 import { formatKst, kstCalendarDayDiff } from '@/util/kstDateTime';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
 
 interface RefundInfoModalProps {
     isOpen: boolean;
@@ -51,6 +52,9 @@ const RefundInfoModal = ({
     const { showAlert } = useAlert();
     const { showSpinner, hideSpinner } = useSpinner();
     const { appUserId } = useAppUserId();
+    // 환불(취소 승인)은 MASTER/MANAGER만. 역할 조회 중에는 허용하지 않는다.
+    const { isLoading: authLoading, isMasterOrManager } = useAdminAuth();
+    const canRefund = !authLoading && isMasterOrManager;
 
     // 거래 이력 생성 뮤테이션
     const createTransactionMutation = useCreatePaymentTransaction();
@@ -164,6 +168,7 @@ const RefundInfoModal = ({
 
     // 환불 정보 저장
     const handleSubmit = async () => {
+        if (!canRefund) return;
         // 유효성 검사
         if (!refundInfo.refundBank.trim()) {
             showToast({ message: '환불 은행을 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
@@ -247,7 +252,7 @@ const RefundInfoModal = ({
         onClose();
     };
 
-    if (!isOpen) return null;
+    if (!isOpen || !canRefund) return null;
 
     return (
         <Modal onClose={handleClose}>

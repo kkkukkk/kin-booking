@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAdminSidebar } from '@/providers/AdminSidebarProvider';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
+import { ChevronRightIcon } from '@/components/icon/ArrowIcons';
 
 
 interface AdminSidebarProps {
@@ -173,9 +174,9 @@ const AdminSidebar = ({ variant = 'sidebar', onClose }: AdminSidebarProps) => {
                           <motion.div
                             animate={{ rotate: expandedGroups.has(group.id) ? 90 : 0 }}
                             transition={{ duration: 0.2 }}
-                            className="text-sm"
+                            className="inline-flex items-center text-sm"
                           >
-                            ›
+                            <ChevronRightIcon className="w-3.5 h-3.5" />
                           </motion.div>
                         </div>
                       </button>

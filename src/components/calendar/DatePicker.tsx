@@ -5,6 +5,7 @@ import dayjs, { Dayjs } from "dayjs";
 import clsx from "clsx";
 import { useAppSelector } from "@/redux/hooks";
 import ThemeDiv from "@/components/base/ThemeDiv";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icon/ArrowIcons";
 
 interface DatePickerProps {
 	initialFrom?: Dayjs;
@@ -198,10 +199,12 @@ const DatePicker = ({ onChange, initialFrom, initialTo }: DatePickerProps) => {
 			{/* 헤더 */}
 			<div className="flex justify-between items-center mb-2">
 				<button
+					type="button"
 					onClick={() => handleMonthChange('prev')}
+					aria-label="이전 달"
 					className="p-2 hover:bg-gray-100 rounded transition-colors"
 				>
-					◀
+					<ArrowLeftIcon className="w-4 h-4" />
 				</button>
 				<span className={clsx(
 					"text-base font-semibold",
@@ -211,10 +214,12 @@ const DatePicker = ({ onChange, initialFrom, initialTo }: DatePickerProps) => {
 					{currentDate.format('YYYY년 MM월')}
 				</span>
 				<button
+					type="button"
 					onClick={() => handleMonthChange('next')}
+					aria-label="다음 달"
 					className="p-2 hover:bg-gray-100 rounded transition-colors"
 				>
-					▶
+					<ArrowRightIcon className="w-4 h-4" />
 				</button>
 			</div>
 

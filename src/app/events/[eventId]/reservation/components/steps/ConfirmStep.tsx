@@ -129,6 +129,21 @@ const ConfirmStep = ({
 								</p>
 							)}
 						</div>
+						<div className="space-y-2 text-sm md:text-base border-t border-gray-200/30 pt-3">
+							<div className="flex justify-between">
+								<span className="opacity-70">1매 가격</span>
+								<span className="font-medium">{event.ticketPrice.toLocaleString()}원</span>
+							</div>
+							<div className="flex justify-between items-center">
+								<span className="opacity-70">총 금액</span>
+								<span className={clsx(
+									"font-bold text-base md:text-lg",
+									theme === "normal" ? "text-blue-700" : theme === "neon" ? "text-cyan-300" : "text-blue-300"
+								)}>
+									{(event.ticketPrice * quantity).toLocaleString()}원
+								</span>
+							</div>
+						</div>
 						<div>
 							<label className="block text-sm md:text-base font-medium opacity-70 mb-2">
 								예매자

@@ -78,7 +78,7 @@ export const getAllDashboardData = async () => {
       supabase.from('ticket').select('status'),
 
       // 3. 결제 거래 데이터 (최근 1개월 - 트렌드용)
-      supabase.from('payment_transactions')
+      supabase.from('payment_transactions_safe_view')
         .select('event_id, amount, payment_type, operated_at')
         .gte('operated_at', lastMonthStart.toISOString()),
 
@@ -93,7 +93,7 @@ export const getAllDashboardData = async () => {
         .order('event_date', { ascending: false }),
 
       // 6. 전체 기간 결제 거래 데이터 (총 수익 계산용)
-      supabase.from('payment_transactions')
+      supabase.from('payment_transactions_safe_view')
         .select('payment_type, amount'),
 
       // 7. 기간별 현황용 티켓 (예매: created_at, 취소: cancelled_at)

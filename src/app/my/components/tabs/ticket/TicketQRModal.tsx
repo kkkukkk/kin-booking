@@ -36,7 +36,6 @@ const TicketQRModal = ({
     session: EntrySessionDto;
   } | null>(null);
   const [error, setError] = useState<string>('');
-  const [sessionKey, setSessionKey] = useState<string>('');
 
   const { mutate: processSession, isPending } = useProcessEntrySession();
 
@@ -47,7 +46,6 @@ const TicketQRModal = ({
       setIsProcessing(false);
       setResult(null);
       setError('');
-      setSessionKey('');
     }
   }, [isOpen]);
 
@@ -64,7 +62,6 @@ const TicketQRModal = ({
         {
           onSuccess: (data) => {
             setResult(data);
-            setSessionKey(data.session.id);
 
             // QR 코드 생성
             generateQRCode(data.session.id);
@@ -174,7 +171,6 @@ const TicketQRModal = ({
               <p><strong>공연:</strong> {eventName}</p>
               <p><strong>티켓:</strong> {ticketNumbers.length}장</p>
               <p><strong>처리 결과:</strong> {result.message}</p>
-              <p><strong>세션 ID:</strong> {sessionKey}</p>
             </div>
 
             {/* QR 코드 */}

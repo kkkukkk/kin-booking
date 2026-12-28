@@ -1,6 +1,7 @@
 import React, { useState, ReactNode, useRef } from 'react';
 import clsx from 'clsx';
 import ThemeDiv from '@/components/base/ThemeDiv';
+import { ChevronDownIcon } from '@/components/icon/ArrowIcons';
 
 interface AccordionProps {
   title: ReactNode;
@@ -26,11 +27,11 @@ const Accordion = ({ title, children, className }: AccordionProps) => {
         <span>{title}</span>
         <span
           className={clsx(
-            'ml-2 text-base transition-transform duration-300',
+            'ml-2 inline-flex items-center text-base transition-transform duration-300',
             open ? 'rotate-180' : 'rotate-0'
           )}
         >
-          ▼
+          <ChevronDownIcon className="w-4 h-4" />
         </span>
       </button>
       <div
