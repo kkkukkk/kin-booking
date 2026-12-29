@@ -17,6 +17,7 @@ import {
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
 	SOCIAL_ONLY_ACCOUNT_MESSAGE,
 } from "@/api/accountRecovery";
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { useKakaoLogin } from "@/hooks/api/useAuth";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 import clsx from "clsx";
@@ -32,6 +33,7 @@ const FindPassword = () => {
 	const [socialOnlyMessage, setSocialOnlyMessage] = useState<string | null>(null);
 	const [socialOnlyKakao, setSocialOnlyKakao] = useState(false);
 	const findLockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
 
 	const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,7 +54,7 @@ const FindPassword = () => {
 	};
 
 	const handleFindPassword = async () => {
-		if (findLockRef.current) return;
+		if (findLockRef.current || isCoolingDown()) return;
 		const normalizedEmail = email.trim().toLowerCase();
 
 		findLockRef.current = true;
@@ -107,6 +109,7 @@ const FindPassword = () => {
 			const limited = getAccountRecoveryRateLimitMessage(error);
 			if (limited) {
 				setRateLimitMessage(limited);
+				startCooldown(error);
 				setHasResult(null);
 				return;
 			}
@@ -174,7 +177,7 @@ const FindPassword = () => {
 						fontSize={"text-sm md:text-base font-semibold"}
 						padding={"px-2 py-1.5"}
 						onClick={handleFindPassword}
-						disabled={checking || email.trim() === "" || phoneNumber.trim() === ""}
+						disabled={checking || isCooldownActive || email.trim() === "" || phoneNumber.trim() === ""}
 					>
 						{
 							checking ? (
@@ -190,6 +193,9 @@ const FindPassword = () => {
 				>
 
 					{rateLimitMessage && <p role="alert" className="text-red-400">{rateLimitMessage}</p>}
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+					)}
 					{(hasResult !== null && hasResult === false) && <span className="text-red-400">해당하는 계정이 없어요!</span>}
 					{socialOnlyMessage && (
 						<div className="flex flex-col gap-3" role="status">

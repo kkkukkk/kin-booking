@@ -14,6 +14,7 @@ import {
 	SOCIAL_ONLY_ACCOUNT_MESSAGE,
 	FoundAccountEmail,
 } from '@/api/accountRecovery';
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { Theme } from '@/types/ui/theme';
 
 export interface PasswordLookupHint {
@@ -63,6 +64,7 @@ const LinkFindPasswordPanel = ({
 	const [sentMasked, setSentMasked] = useState('');
 	const [cooldown, setCooldown] = useState(0);
 	const lockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const titleRef = useRef<HTMLHeadingElement>(null);
 
 	useEffect(() => {
@@ -84,7 +86,7 @@ const LinkFindPasswordPanel = ({
 				? 'bg-[var(--dark-back)] border border-[var(--neon-magenta)] shadow-[0_0_8px_var(--neon-magenta-medium),0_0_20px_var(--neon-magenta-medium)]'
 				: 'bg-[rgba(30,30,30,0.95)] border border-white/25';
 	const sendResetMail = async () => {
-		if (lockRef.current) return;
+		if (lockRef.current || isCoolingDown()) return;
 		const trimmedEmail = email.trim();
 		const nextEmailError = isValidEmail(trimmedEmail) ? null : '이메일을 확인해 주세요.';
 		const nextPhoneError = isValidPhoneNumber(phone) ? null : '휴대폰 번호를 확인해 주세요.';
@@ -125,6 +127,7 @@ const LinkFindPasswordPanel = ({
 			const limited = getAccountRecoveryRateLimitMessage(error);
 			if (limited) {
 				setRateLimitMessage(limited);
+				startCooldown(error);
 				setState('error');
 				return;
 			}
@@ -300,10 +303,14 @@ const LinkFindPasswordPanel = ({
 						<p role="alert" className="text-sm text-red-400">{rateLimitMessage ?? '메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'}</p>
 					)}
 
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+					)}
+
 					<LinkFindButton
 						appearance="action"
 						onClick={() => { void sendResetMail(); }}
-						disabled={sending}
+						disabled={sending || isCooldownActive}
 					>
 						{sending ? '보내는 중...' : state === 'error' ? '다시 시도' : '재설정 메일 보내기'}
 					</LinkFindButton>

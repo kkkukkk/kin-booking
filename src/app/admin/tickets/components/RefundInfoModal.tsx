@@ -222,6 +222,7 @@ const RefundInfoModal = ({
 
     // 입력 핸들러
     const handleInputChange = (field: string, value: string | number) => {
+        if (!initializedRef.current) return;
         setRefundInfo(prev => ({ ...prev, [field]: value }));
     };
 
@@ -479,20 +480,6 @@ const RefundInfoModal = ({
                     </div>
                 )}
 
-                {/* 환불계좌가 없는 일반 티켓 안내 메시지 */}
-                {hasLoadedOnce && !isRefundDataError && !refundAccount && (
-                    <div className={`${theme === 'neon' ? 'bg-red-950/20' : theme === 'dark' ? 'bg-red-950/20' : 'bg-red-50'} border ${theme === 'neon' ? 'border-red-400/50' : theme === 'dark' ? 'border-red-400/50' : 'border-red-200'} rounded-lg p-4 space-y-2`}>
-                        <h3 className={`font-semibold text-sm ${theme === 'neon' ? 'text-red-200' : theme === 'dark' ? 'text-red-200' : 'text-red-800'} mb-2`}>
-                            환불계좌 정보 없음
-                        </h3>
-                        <div className="text-sm">
-                            <span className={`${theme === 'neon' ? 'text-red-300' : theme === 'dark' ? 'text-red-300' : 'text-red-600'}`}>
-                                * 사용자가 환불계좌 정보를 입력하지 않았습니다. 관리자가 직접 입력해주세요.
-                            </span>
-                        </div>
-                    </div>
-                )}
-
                 {/* 양도된 티켓 환불계좌 정보 표시 */}
                 {isTransferredTicket && refundAccount && (
                     <div className={`${theme === 'neon' ? 'bg-green-950/20' : theme === 'dark' ? 'bg-green-950/20' : 'bg-green-50'} border ${theme === 'neon' ? 'border-green-400/50' : theme === 'dark' ? 'border-green-400/50' : 'border-green-200'} rounded-lg p-4 space-y-2`}>
@@ -522,15 +509,17 @@ const RefundInfoModal = ({
                 )}
 
                 {/* 환불 정보 입력 폼 */}
-                <RefundForm
-                    refundInfo={refundInfo}
-                    onRefundInfoChange={handleInputChange}
-                    paymentInfo={paymentInfo || null}
-                    canInputRefund={canInputRefund}
-                    defaultRefundAmount={defaultRefundAmount}
-                    isRefundable={isRefundable}
-                    refundRateUnknown={refundRateUnknown}
-                />
+                {hasLoadedOnce && (
+                    <RefundForm
+                        refundInfo={refundInfo}
+                        onRefundInfoChange={handleInputChange}
+                        paymentInfo={paymentInfo || null}
+                        canInputRefund={canInputRefund}
+                        defaultRefundAmount={defaultRefundAmount}
+                        isRefundable={isRefundable}
+                        refundRateUnknown={refundRateUnknown}
+                    />
+                )}
             </div>
 
             {/* 액션 버튼 */}

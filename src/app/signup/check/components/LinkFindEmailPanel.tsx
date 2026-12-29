@@ -13,6 +13,7 @@ import {
 	normalizeRecoveryName,
 	normalizeRecoveryPhone,
 } from '@/api/accountRecovery';
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { isValidPhoneNumber } from '@/util/validators';
 import { Theme } from '@/types/ui/theme';
 
@@ -61,6 +62,7 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 	const [state, setState] = useState<LookupState>({ kind: 'idle' });
 	const [selectedIndex, setSelectedIndex] = useState(0);
 	const lockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const titleRef = useRef<HTMLHeadingElement>(null);
 	const resultTitleRef = useRef<HTMLParagraphElement>(null);
 
@@ -75,7 +77,7 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 	const loading = state.kind === 'loading';
 
 	const handleFind = async () => {
-		if (lockRef.current) return;
+		if (lockRef.current || isCoolingDown()) return;
 		const nextNameError = normalizeRecoveryName(name) ? null : '이름을 입력해 주세요.';
 		const nextPhoneError = isValidPhoneNumber(phone) ? null : '휴대폰 번호를 확인해 주세요.';
 		setNameError(nextNameError);
@@ -99,6 +101,7 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 			const limited = getAccountRecoveryRateLimitMessage(error);
 			if (limited) {
 				setState({ kind: 'error', message: limited });
+				startCooldown(error);
 				return;
 			}
 			console.error('인라인 이메일 찾기 실패:', error);
@@ -188,7 +191,7 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 			<LinkFindButton
 				appearance="action"
 				onClick={() => { void handleFind(); }}
-				disabled={loading}
+				disabled={loading || isCooldownActive}
 			>
 				{loading ? '찾는 중...' : '이메일 찾기'}
 			</LinkFindButton>
@@ -294,9 +297,13 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 						<p ref={resultTitleRef} tabIndex={-1} role="alert" className="text-sm outline-none text-red-400">
 							{state.message ?? '이메일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'}
 						</p>
+						{isCooldownActive && (
+						<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+						)}
 						<LinkFindButton
 							appearance="action"
 							onClick={() => { void handleFind(); }}
+							disabled={isCooldownActive}
 						>
 							다시 시도
 						</LinkFindButton>

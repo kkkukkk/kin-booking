@@ -19,6 +19,7 @@ import {
 	normalizeRecoveryPhone,
 } from "@/api/accountRecovery";
 import { isValidPhoneNumber } from "@/util/validators";
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { useKakaoLogin } from "@/hooks/api/useAuth";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 import clsx from "clsx";
@@ -35,6 +36,7 @@ const FindEmail = () => {
 	const [lookupError, setLookupError] = useState<boolean>(false);
 	const [inputError, setInputError] = useState<string | null>(null);
 	const findLockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
 
 	const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -50,7 +52,7 @@ const FindEmail = () => {
 	};
 
 	const handleFindEmail = async () => {
-		if (findLockRef.current) return;
+		if (findLockRef.current || isCoolingDown()) return;
 
 		if (!normalizeRecoveryName(name)) {
 			setInputError("이름을 입력해주세요.");
@@ -75,6 +77,7 @@ const FindEmail = () => {
 			const limited = getAccountRecoveryRateLimitMessage(error);
 			if (limited) {
 				setRateLimitMessage(limited);
+				startCooldown(error);
 				return;
 			}
 			console.error("이메일 찾기 실패:", error);
@@ -150,7 +153,7 @@ const FindEmail = () => {
 						fontSize={"text-sm md:text-base font-semibold"}
 						padding={"px-2 py-1.5"}
 						onClick={() => { void handleFindEmail(); }}
-						disabled={checking}
+						disabled={checking || isCooldownActive}
 					>
 						{
 							checking ? (
@@ -212,6 +215,9 @@ const FindEmail = () => {
 						<span>입력한 이름과 휴대폰 번호로 가입된 계정이 없어요.</span>
 					)}
 					{rateLimitMessage && <span role="alert" className="text-red-400">{rateLimitMessage}</span>}
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+					)}
 					{lookupError && (
 						<span role="alert" className="text-red-400">이메일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.</span>
 					)}

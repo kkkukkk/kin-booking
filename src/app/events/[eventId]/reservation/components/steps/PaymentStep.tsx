@@ -41,19 +41,22 @@ const PaymentStep = ({
 	const [isCheckingStatus, setIsCheckingStatus] = useState(true);
 	const [hasCheckedStatus, setHasCheckedStatus] = useState(false);
 	const [hasCheckError, setHasCheckError] = useState(false);
+	const [checkedEventStatus, setCheckedEventStatus] = useState<EventStatus | undefined>(undefined);
 	const mountedRef = useRef(false);
 	const autoCheckStartedRef = useRef(false);
 	const checkingRef = useRef(false);
 
 	// 실시간 공연 상태 조회
-	const { data: currentEvent, refetch: refetchEvent } = useEventById(eventId);
+	const { refetch: refetchEvent } = useEventById(eventId);
 
 	const totalAmount = event.ticketPrice * quantity;
 
-	// 현재 공연 상태 (초기 상태 또는 최신 상태)
-	const currentEventStatus = currentEvent?.status;
-	const finalEventStatus = currentEventStatus || event.status;
-	const isEventSoldOut = finalEventStatus === EventStatus.SoldOut;
+	// 공연 상태 확인 결과만 사용한다. ongoing일 때만 입금 계좌를 보여 준다.
+	const isEventSoldOut = checkedEventStatus === EventStatus.SoldOut;
+	const isEventOngoing = checkedEventStatus === EventStatus.Ongoing;
+	const unavailableMessage = isEventSoldOut
+		? '공연이 매진되었습니다. 자세한 내용은 관리자에게 문의해 주세요.'
+		: '현재 입금할 수 없는 공연 상태입니다. 자세한 내용은 관리자에게 문의해 주세요.';
 
 	// 공연 상태 확인
 	const checkEventStatus = async () => {
@@ -72,6 +75,7 @@ const PaymentStep = ({
 					autoCloseTime: 3000
 				});
 			} else {
+				setCheckedEventStatus(result.data?.status);
 				setHasCheckError(false);
 				setHasCheckedStatus(true);
 			}
@@ -185,7 +189,7 @@ const PaymentStep = ({
 				{hasCheckedStatus && !hasCheckError && !isCheckingStatus && (
 					<div className={clsx(
 						"p-3 rounded-lg text-sm font-medium",
-						isEventSoldOut
+						!isEventOngoing
 							? theme === "normal"
 								? "bg-red-50 border border-red-200 text-red-700"
 								: theme === "dark"
@@ -197,9 +201,9 @@ const PaymentStep = ({
 									? "bg-green-950/30 border border-green-600/50 text-green-300"
 									: "bg-green-950/20 border border-green-500/50 text-green-300"
 					)}>
-						{isEventSoldOut
-							? '공연이 매진되었습니다. 자세한 내용은 관리자에게 문의해 주세요.'
-							: '공연이 매진되지 않았어요! 입금을 진행해주세요!'
+						{isEventOngoing
+							? '공연이 매진되지 않았어요! 입금을 진행해주세요!'
+							: unavailableMessage
 						}
 					</div>
 				)}
@@ -310,15 +314,15 @@ const PaymentStep = ({
 							</Button>
 						</div>
 					</ThemeDiv>
-				) : isEventSoldOut ? (
+				) : hasCheckedStatus && !isEventOngoing ? (
 					<ThemeDiv isChildren className="rounded-lg p-4">
 						<div className="space-y-3 text-sm">
 							<p className={clsx("font-medium", theme === "normal" ? "text-red-700" : "text-red-300")}>
-								공연이 매진되었습니다. 자세한 내용은 관리자에게 문의해 주세요.
+								{unavailableMessage}
 							</p>
 						</div>
 					</ThemeDiv>
-				) : hasCheckedStatus ? (
+				) : hasCheckedStatus && isEventOngoing ? (
 					<ThemeDiv isChildren className="rounded-lg p-4">
 						<h3 className="text-base font-semibold mb-3">
 							입금 계좌 정보
