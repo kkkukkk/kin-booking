@@ -2,7 +2,8 @@ import { UserAuthMappingInfo } from '@/types/model/userManagement';
 
 export type LoginProvider = 'email' | 'kakao' | 'google';
 
-export type LoginMethodFilter = '' | 'email' | 'kakao' | 'email_kakao' | 'unverified';
+export type LoginMethodFilter = '' | 'email' | 'kakao' | 'email_kakao';
+export type EmailVerificationFilter = '' | 'verified' | 'unverified';
 
 export const LOGIN_PROVIDER_LABEL: Record<LoginProvider, string> = {
 	email: '이메일',
@@ -21,8 +22,6 @@ export interface LoginMethodSummary {
 	providers: LoginProvider[];
 	/** 이메일 단독이면서 이메일 미인증 */
 	unverifiedEmailOnly: boolean;
-	emailAuthIds: string[];
-	socialAuthIds: { provider: LoginProvider; authUserId: string }[];
 }
 
 /**
@@ -36,21 +35,14 @@ export const summarizeLoginMethods = (
 	managementInfoAvailable: boolean,
 ): LoginMethodSummary => {
 	if (!managementInfoAvailable || !authMappings) {
-		return { unknown: true, providers: [], unverifiedEmailOnly: false, emailAuthIds: [], socialAuthIds: [] };
+		return { unknown: true, providers: [], unverifiedEmailOnly: false };
 	}
 
 	const providerSet = new Set<LoginProvider>();
-	const emailAuthIds: string[] = [];
-	const socialAuthIds: { provider: LoginProvider; authUserId: string }[] = [];
 
 	for (const mapping of authMappings) {
 		if (!isLoginProvider(mapping.provider)) continue;
 		providerSet.add(mapping.provider);
-		if (mapping.provider === 'email') {
-			if (!emailAuthIds.includes(mapping.authUserId)) emailAuthIds.push(mapping.authUserId);
-		} else if (!socialAuthIds.some((item) => item.authUserId === mapping.authUserId)) {
-			socialAuthIds.push({ provider: mapping.provider, authUserId: mapping.authUserId });
-		}
 	}
 
 	if (authMappings.length === 0) providerSet.add('email');
@@ -62,8 +54,6 @@ export const summarizeLoginMethods = (
 		unknown: false,
 		providers,
 		unverifiedEmailOnly: emailOnly && !emailVerified,
-		emailAuthIds,
-		socialAuthIds,
 	};
 };
 
@@ -79,9 +69,21 @@ export const matchesLoginMethodFilter = (summary: LoginMethodSummary, filter: Lo
 			return hasKakao && !hasEmail;
 		case 'email_kakao':
 			return hasEmail && hasKakao;
-		case 'unverified':
-			return summary.unverifiedEmailOnly;
 		default:
 			return true;
 	}
+};
+
+/** 이메일 로그인 수단이 있는 계정만 이메일 인증 상태를 표시한다. */
+export const hasEmailVerification = (summary: LoginMethodSummary): boolean =>
+	!summary.unknown && summary.providers.includes('email');
+
+export const matchesEmailVerificationFilter = (
+	summary: LoginMethodSummary,
+	emailVerified: boolean,
+	filter: EmailVerificationFilter,
+): boolean => {
+	if (!filter) return true;
+	if (!hasEmailVerification(summary)) return false;
+	return filter === 'verified' ? emailVerified : !emailVerified;
 };

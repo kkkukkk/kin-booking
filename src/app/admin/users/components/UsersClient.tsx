@@ -16,7 +16,8 @@ import SearchBar from '@/components/search/SearchBar';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { UserStatus } from '@/types/model/user';
 import { UserManagementInfo } from '@/types/model/userManagement';
-import { LoginMethodFilter, matchesLoginMethodFilter, summarizeLoginMethods } from '@/util/loginMethod';
+import { EmailVerificationFilter, hasEmailVerification, LoginMethodFilter, matchesEmailVerificationFilter, matchesLoginMethodFilter, summarizeLoginMethods } from '@/util/loginMethod';
+import EmailVerificationBadge from './EmailVerificationBadge';
 import LoginMethodBadges from './LoginMethodBadges';
 import AnonymizedBadge from './AnonymizedBadge';
 
@@ -48,11 +49,13 @@ const UsersClient = () => {
     status: string;
     role: string;
     loginMethod: LoginMethodFilter;
+    emailVerification: EmailVerificationFilter;
   }>({
     keyword: '',
     status: UserStatus.Active,
     role: '',
     loginMethod: '',
+    emailVerification: '',
   });
 
   // 디바운싱된 검색어 (500ms 후 API 호출)
@@ -122,6 +125,12 @@ const UsersClient = () => {
       processed = processed.filter(user => matchesLoginMethodFilter(getLoginSummary(user), searchParams.loginMethod));
     }
 
+    if (searchParams.emailVerification) {
+      processed = processed.filter(user =>
+        matchesEmailVerificationFilter(getLoginSummary(user), user.emailVerified, searchParams.emailVerification)
+      );
+    }
+
     // 역할 필터링 (클라이언트 사이드)
     if (searchParams.role) {
       processed = processed.filter(user => 
@@ -155,7 +164,7 @@ const UsersClient = () => {
     }
     
     return processed;
-  }, [users, searchParams.role, searchParams.loginMethod, sortConfig.field, sortConfig.direction, managementInfoAvailable, getLoginSummary]);
+  }, [users, searchParams.role, searchParams.loginMethod, searchParams.emailVerification, sortConfig.field, sortConfig.direction, managementInfoAvailable, getLoginSummary]);
   
   // 필터링된 결과로 페이지네이션 계산
   const finalUsers = processedUsers;
@@ -187,11 +196,21 @@ const UsersClient = () => {
 
   // 로그인 수단 필터 핸들러
   const handleLoginMethodFilter = (loginMethod: string) => {
-    const allowed: LoginMethodFilter[] = ['', 'email', 'kakao', 'email_kakao', 'unverified'];
+    const allowed: LoginMethodFilter[] = ['', 'email', 'kakao', 'email_kakao'];
     const next = allowed.find(value => value === loginMethod) ?? '';
     setSearchParams(prev => ({ ...prev, loginMethod: next }));
     setCurrentPage(1);
   };
+
+  const handleEmailVerificationFilter = (value: string) => {
+    const allowed: EmailVerificationFilter[] = ['', 'verified', 'unverified'];
+    const next = allowed.find(item => item === value) ?? '';
+    setSearchParams(prev => ({ ...prev, emailVerification: next }));
+    setCurrentPage(1);
+  };
+
+  const isEmailUnverified = (user: UserWithRoles) =>
+    hasEmailVerification(getLoginSummary(user)) && !user.emailVerified;
 
   // 페이지 변경 핸들러
   const handlePageChange = (page: number) => {
@@ -347,6 +366,18 @@ const UsersClient = () => {
       width: '16%',
     },
     {
+      key: 'emailVerification',
+      header: '이메일 인증',
+      render: (user: UserWithRoles) => (
+        <div className="flex">
+          {isEmailUnverified(user)
+            ? <EmailVerificationBadge verified={false} theme={theme} />
+            : <span className="text-sm text-gray-400">-</span>}
+        </div>
+      ),
+      width: '10%',
+    },
+    {
       key: 'registerDate',
       header: '가입일',
       render: (user: UserWithRoles) => (
@@ -417,6 +448,12 @@ const UsersClient = () => {
             <div>로그인 수단</div>
             <LoginMethodBadges summary={getLoginSummary(user)} theme={theme} />
           </div>
+          {isEmailUnverified(user) && (
+            <div className="text-sm flex flex-wrap items-center justify-between gap-2">
+              <div className="whitespace-nowrap shrink-0">이메일 인증</div>
+              <EmailVerificationBadge verified={false} theme={theme} />
+            </div>
+          )}
           {user.status === UserStatus.Deleted && (
             <div className="truncate text-sm flex items-center justify-between">
               <div>탈퇴일</div>
@@ -478,9 +515,20 @@ const UsersClient = () => {
                 { value: 'email', label: '이메일' },
                 { value: 'kakao', label: '카카오' },
                 { value: 'email_kakao', label: '이메일 · 카카오' },
-                { value: 'unverified', label: '미인증' },
               ],
-            }
+            },
+            additionalSelects: [
+              {
+                id: 'emailVerification',
+                value: searchParams.emailVerification,
+                onChange: handleEmailVerificationFilter,
+                options: [
+                  { value: '', label: '이메일 인증: 전체' },
+                  { value: 'verified', label: '이메일 인증: 인증' },
+                  { value: 'unverified', label: '이메일 인증: 미인증' },
+                ],
+              },
+            ]
           }}
         />
       </div>
@@ -534,7 +582,7 @@ const UsersClient = () => {
             type="button"
             onClick={() => { void refetchManagementInfo(); }}
             disabled={managementInfoFetching}
-            className="min-h-[44px] px-2 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-2 py-1 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {managementInfoFetching ? '불러오는 중...' : '다시 시도'}
           </button>

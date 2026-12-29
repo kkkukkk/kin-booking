@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAppSelector } from '@/redux/hooks';
 import { RootState } from '@/redux/store';
 import { useAppUserId } from '@/hooks/api/useCanonicalUser';
-import { useReservationsByUserId } from '@/hooks/api/useReservations';
+import { useReservationsByUserId, useMyReservationCancellations } from '@/hooks/api/useReservations';
+import { MyCancelledTicket } from '@/api/myReservationCancellations';
 import { useActivePaymentAccounts } from '@/hooks/api/usePaymentAccounts';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import Button from '@/components/base/Button';
@@ -42,6 +43,21 @@ const ReservationsTab = () => {
 	const { showAlert } = useAlert();
 	const [activeFilter, setActiveFilter] = useState('all');
 	const [expandedPaymentInfo, setExpandedPaymentInfo] = useState<string | null>(null);
+
+	const reservationIds = useMemo(
+		() => (reservations?.data ?? []).map((reservation: ReservationWithEventDto) => reservation.id).sort(),
+		[reservations],
+	);
+	const { data: cancelledTickets, isError: cancellationError } = useMyReservationCancellations(appUserId ?? '', reservationIds);
+	const cancelledByReservation = useMemo(() => {
+		const map = new Map<string, MyCancelledTicket[]>();
+		for (const ticket of cancelledTickets ?? []) {
+			const list = map.get(ticket.reservationId);
+			if (list) list.push(ticket);
+			else map.set(ticket.reservationId, [ticket]);
+		}
+		return map;
+	}, [cancelledTickets]);
 
 	// URL 파라미터에서 필터 설정
 	useEffect(() => {
@@ -218,6 +234,11 @@ const ReservationsTab = () => {
 			<div className="mb-4">
 				<ReservationsGuide />
 			</div>
+			{cancellationError && (
+				<p role="alert" className={clsx("mb-3 text-sm", theme === "normal" ? "text-red-600" : "text-red-300")}>
+					취소된 티켓 정보를 불러오지 못했어요.
+				</p>
+			)}
 			{/* 예매 리스트 */}
 			<div className="space-y-0 md:space-y-0.5">
 				<AnimatePresence>
@@ -234,6 +255,7 @@ const ReservationsTab = () => {
 								setExpandedPaymentInfo={setExpandedPaymentInfo}
 								handleCancelReservation={handleCancelReservation}
 								isCancelling={isCancelling}
+								cancelledTickets={cancelledByReservation.get(reservation.id)}
 							/>
 						))
 						: (

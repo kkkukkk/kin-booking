@@ -4,6 +4,7 @@ import {
   getRefundRequestMappingByReservation,
   getRefundRequestMappingsByUserId
 } from '@/api/refundRequestMapping';
+import { refundRequestMappingQueryKey } from '@/hooks/api/refundQueryKeys';
 
 // 환불 요청 매핑 생성
 export const useCreateRefundRequestMapping = () => {
@@ -13,7 +14,7 @@ export const useCreateRefundRequestMapping = () => {
     mutationFn: createRefundRequestMapping,
     onSuccess: () => {
       // 관련 쿼리 무효화
-      queryClient.invalidateQueries({ queryKey: ['refundRequestMapping'] });
+      queryClient.invalidateQueries({ queryKey: refundRequestMappingQueryKey });
     },
   });
 };
@@ -28,23 +29,27 @@ export const useRefundRequestMappingByReservation = (
   enabled: boolean = true
 ) => {
   return useQuery({
-    queryKey: ['refundRequestMapping', 'reservation', reservationId, userId, eventId, isTransferred],
+    queryKey: [...refundRequestMappingQueryKey, 'reservation', reservationId, userId, eventId, isTransferred],
     queryFn: () => getRefundRequestMappingByReservation(reservationId, userId, eventId, isTransferred),
     enabled: enabled && !!reservationId && !!userId && !!eventId,
     retry: 1,
     retryDelay: 1000,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
   });
 };
 
 // 사용자 ID로 환불 요청 매핑 목록 조회
 export const useRefundRequestMappingsByUserId = (userId: string) => {
   return useQuery({
-    queryKey: ['refundRequestMapping', 'user', userId],
+    queryKey: [...refundRequestMappingQueryKey, 'user', userId],
     queryFn: () => getRefundRequestMappingsByUserId(userId),
     enabled: !!userId,
     retry: 1,
     retryDelay: 1000,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
   });
 };

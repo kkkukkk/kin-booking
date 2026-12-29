@@ -14,7 +14,8 @@ import clsx from 'clsx';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { useRequestCancelAllTicketsByEvent } from '@/hooks/api/useTickets';
 import { useRefundAccountByUserId, useCreateRefundAccount } from '@/hooks/api/useRefundAccounts';
-import { useCreateRefundRequestMapping, useRefundRequestMappingByReservation } from '@/hooks/api/useRefundRequestMapping';
+import { RefundAccount } from '@/types/model/refundAccount';
+import { useCreateRefundRequestMapping, useRefundRequestMappingByReservation, useRefundRequestMappingsByUserId } from '@/hooks/api/useRefundRequestMapping';
 import { shouldShowSharedRefundAccountNotice } from '@/util/refundAccountNotice';
 import { useAlert } from '@/providers/AlertProvider';
 import useToast from '@/hooks/useToast';
@@ -37,7 +38,7 @@ interface TicketStackProps {
 	eventInfo?: Events;
 }
 
-const TicketStack = ({
+const TicketStackContent = ({
 	eventId,
 	eventName,
 	tickets,
@@ -61,7 +62,17 @@ const TicketStack = ({
 	const { appUserId } = useAppUserId();
 	const router = useRouter();
 
-	const { data: existingRefundAccounts } = useRefundAccountByUserId(appUserId ?? '');
+	// 최근 환불 계좌는 모달을 열었을 때만 조회한다 (캐시를 남기지 않으므로 열 때마다 새로 조회).
+	const {
+		data: existingRefundAccounts,
+		isFetched: isRefundAccountsFetched,
+		isFetching: isRefundAccountsFetching,
+	} = useRefundAccountByUserId(showRefundAccountModal ? (appUserId ?? '') : '');
+	const {
+		data: userRefundMappings,
+		isFetched: isUserMappingsFetched,
+		isFetching: isUserMappingsFetching,
+	} = useRefundRequestMappingsByUserId(showRefundAccountModal ? (appUserId ?? '') : '');
 
 	// 티켓 스택의 통합 상태 (첫 번째 티켓의 상태를 기준으로 함)
 	const stackStatus = useMemo(() => {
@@ -79,6 +90,24 @@ const TicketStack = ({
 		eventId,
 		isTransferredStack,
 		showRefundAccountModal,
+	);
+
+	// 미리 채울 최근 환불 계좌: 가장 최근 취소 신청 매핑의 계좌, 없으면 가장 최근 refund_account, 둘 다 없으면 없음
+	const prefillRefundAccount = useMemo<RefundAccount | null>(() => {
+		const accounts = existingRefundAccounts ?? [];
+		const latestMapping = userRefundMappings?.[0];
+		const mappedAccount = latestMapping
+			? accounts.find(account => account.id === latestMapping.refundAccountId)
+			: undefined;
+		return mappedAccount ?? accounts[0] ?? null;
+	}, [existingRefundAccounts, userRefundMappings]);
+
+	const isPrefillLoading = showRefundAccountModal && (
+		!appUserId
+		|| !isRefundAccountsFetched
+		|| !isUserMappingsFetched
+		|| isRefundAccountsFetching
+		|| isUserMappingsFetching
 	);
 
 	// 양도 받은 티켓인지 확인
@@ -180,7 +209,7 @@ const TicketStack = ({
 
 	// QR코드 모달 열기
 	const handleShowQRCode = () => {
-		if (tickets.length > 0) {
+		if (tickets.length > 0 && stackStatus !== TicketStatus.Cancelled) {
 			setShowQRModal(true); // 모달 열기
 		}
 	};
@@ -534,7 +563,7 @@ const TicketStack = ({
 			)}
 
 			{/* 티켓 스택/리스트 */}
-			<div className={clsx(
+			{stackStatus !== TicketStatus.Cancelled && <div className={clsx(
 				"py-6",
 				isExpanded ? "px-6" : "pl-4 md:pl-6 pr-8 md:pr-8"
 			)}>
@@ -638,10 +667,10 @@ const TicketStack = ({
 				) : (
 					<div className="text-center text-gray-400 py-8">티켓이 없습니다.</div>
 				)}
-			</div>
+			</div>}
 
 			{/* QR코드 모달 */}
-			{showQRModal && tickets.length > 0 && (
+			{showQRModal && tickets.length > 0 && stackStatus !== TicketStatus.Cancelled && (
 				<TicketQRModal
 					isOpen={showQRModal}
 					onClose={() => setShowQRModal(false)}
@@ -659,7 +688,8 @@ const TicketStack = ({
 					isOpen={showRefundAccountModal}
 					onClose={() => setShowRefundAccountModal(false)}
 					onSubmit={handleRefundAccountSubmit}
-					existingAccounts={existingRefundAccounts}
+					prefillAccount={prefillRefundAccount}
+					isPrefillLoading={isPrefillLoading}
 					isSubmitting={isCreatingAccount || isCreatingMapping || isCancelling || isRefundConfirming}
 					theme={theme}
 					showSharedAccountNotice={shouldShowSharedRefundAccountNotice(existingMapping, isMappingFetched)}
@@ -667,6 +697,18 @@ const TicketStack = ({
 			)}
 		</ThemeDiv>
 	);
+};
+
+const TicketStack = (props: TicketStackProps) => {
+	const tickets = useMemo(
+		// 취소된 그룹은 카드만 유지하고 내부 티켓 스택은 렌더하지 않는다.
+		() => props.tickets.every(ticket => ticket.status === TicketStatus.Cancelled)
+			? props.tickets
+			: props.tickets.filter(ticket => ticket.status !== TicketStatus.Cancelled),
+		[props.tickets],
+	);
+	if (tickets.length === 0) return null;
+	return <TicketStackContent {...props} tickets={tickets} />;
 };
 
 export default TicketStack;

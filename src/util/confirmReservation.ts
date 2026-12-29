@@ -2,12 +2,6 @@
  * 예매 확정 + 입금 저장을 한 번에 처리하는 RPC(confirm_reservation_with_payment)용 순수 헬퍼.
  */
 
-/** p_ticket_data 한 항목. 일반 티켓은 color를 보내지 않는다(DB가 공연 ticket_color → 기본 그라데이션 순으로 채움). */
-export interface ConfirmTicketDataItem {
-	color?: string;
-	is_rare: boolean;
-}
-
 /** RPC 반환값 {reservation_id, payment_id, payment_reused} */
 export interface ConfirmReservationResult {
 	reservationId: string;
@@ -21,27 +15,6 @@ export interface ConfirmReservationPaymentInput {
 	accountHolder: string;
 	note: string;
 }
-
-/**
- * 티켓 데이터 생성. 수량만큼 만들고, 각 티켓은 2% 확률로 희귀 티켓(무작위 그라데이션/네온 색)이 된다.
- * 일반 티켓의 색은 DB가 정하므로 여기서는 넣지 않는다.
- */
-export const buildConfirmTicketData = (
-	quantity: number,
-	random: () => number = Math.random,
-	rareColor: (useNeon: boolean) => string
-): ConfirmTicketDataItem[] => {
-	const items: ConfirmTicketDataItem[] = [];
-	for (let i = 0; i < quantity; i++) {
-		const isRare = random() < 0.02;
-		if (isRare) {
-			items.push({ color: rareColor(random() < 0.5), is_rare: true });
-		} else {
-			items.push({ is_rare: false });
-		}
-	}
-	return items;
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null;

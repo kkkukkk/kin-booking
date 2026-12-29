@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import Input from '@/components/base/Input';
-import Button from '@/components/base/Button';
+import LinkFindButton from './LinkFindButton';
 import { supabase } from '@/lib/supabaseClient';
 import { isValidEmail, isValidPhoneNumber } from '@/util/validators';
 import {
 	checkPasswordResetByEmailAndPhone,
+	getAccountRecoveryRateLimitMessage,
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
 	maskEmailForComparison,
 	SOCIAL_ONLY_ACCOUNT_MESSAGE,
 	FoundAccountEmail,
 } from '@/api/accountRecovery';
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { Theme } from '@/types/ui/theme';
 
 export interface PasswordLookupHint {
@@ -58,9 +60,11 @@ const LinkFindPasswordPanel = ({
 	const [emailError, setEmailError] = useState<string | null>(null);
 	const [phoneError, setPhoneError] = useState<string | null>(null);
 	const [state, setState] = useState<SendState>('form');
+	const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
 	const [sentMasked, setSentMasked] = useState('');
 	const [cooldown, setCooldown] = useState(0);
 	const lockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const titleRef = useRef<HTMLHeadingElement>(null);
 
 	useEffect(() => {
@@ -81,11 +85,8 @@ const LinkFindPasswordPanel = ({
 			: theme === 'neon'
 				? 'bg-[var(--dark-back)] border border-[var(--neon-magenta)] shadow-[0_0_8px_var(--neon-magenta-medium),0_0_20px_var(--neon-magenta-medium)]'
 				: 'bg-[rgba(30,30,30,0.95)] border border-white/25';
-	const linkButtonClass =
-		'min-h-[44px] px-2 text-sm underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-
 	const sendResetMail = async () => {
-		if (lockRef.current) return;
+		if (lockRef.current || isCoolingDown()) return;
 		const trimmedEmail = email.trim();
 		const nextEmailError = isValidEmail(trimmedEmail) ? null : '이메일을 확인해 주세요.';
 		const nextPhoneError = isValidPhoneNumber(phone) ? null : '휴대폰 번호를 확인해 주세요.';
@@ -101,6 +102,7 @@ const LinkFindPasswordPanel = ({
 		}
 
 		lockRef.current = true;
+		setRateLimitMessage(null);
 		setState('sending');
 		try {
 			const account = await checkPasswordResetByEmailAndPhone(trimmedEmail, phone);
@@ -122,6 +124,13 @@ const LinkFindPasswordPanel = ({
 			setCooldown(RESEND_SECONDS);
 			setState('sent');
 		} catch (error) {
+			const limited = getAccountRecoveryRateLimitMessage(error);
+			if (limited) {
+				setRateLimitMessage(limited);
+				startCooldown(error);
+				setState('error');
+				return;
+			}
 			console.error('인라인 비밀번호 재설정 메일 전송 실패:', error);
 			setState('error');
 		} finally {
@@ -154,18 +163,12 @@ const LinkFindPasswordPanel = ({
 							? '이 계정은 이메일 비밀번호가 없어 비밀번호 재설정을 진행하지 않아요. 카카오 로그인으로 이용해 주세요.'
 							: '이 계정은 이메일 비밀번호가 없어 비밀번호 재설정을 진행하지 않아요.'}
 					</p>
-					<Button
-						type="button"
+					<LinkFindButton
 						theme={theme}
-						reverse={theme === 'normal'}
-						light={theme === 'dark'}
-						width="w-full"
-						padding="py-2.5"
-						className="font-semibold min-h-[44px]"
 						onClick={onBack}
 					>
 						연동 화면으로 돌아가기
-					</Button>
+					</LinkFindButton>
 				</div>
 			) : state === 'notFound' ? (
 				<div className={clsx('rounded-md p-4 flex flex-col gap-3', resultBoxClass)} aria-live="polite">
@@ -175,24 +178,24 @@ const LinkFindPasswordPanel = ({
 					<p className={clsx('text-sm leading-relaxed break-keep', mutedClass)}>
 						이메일과 휴대폰 번호를 다시 확인해 주세요. 이메일이 기억나지 않으면 이메일 찾기를 이용해 주세요.
 					</p>
-					<Button
-						type="button"
-						theme={theme}
-						reverse={theme === 'normal'}
-						light={theme === 'dark'}
-						width="w-full"
-						padding="py-2.5"
-						className="font-semibold min-h-[44px]"
+					<LinkFindButton
+						appearance="action"
 						onClick={() => setState('form')}
 					>
 						다시 입력하기
-					</Button>
-					<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={onGoFindEmail}>
+					</LinkFindButton>
+					<LinkFindButton
+						theme={theme}
+						onClick={onGoFindEmail}
+					>
 						이메일이 기억나지 않나요?
-					</button>
-					<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={onBack}>
+					</LinkFindButton>
+					<LinkFindButton
+						theme={theme}
+						onClick={onBack}
+					>
 						연동 화면으로 돌아가기
-					</button>
+					</LinkFindButton>
 				</div>
 			) : state === 'sent' ? (
 				<div className={clsx('rounded-md p-4 flex flex-col gap-3', resultBoxClass)} aria-live="polite">
@@ -205,33 +208,25 @@ const LinkFindPasswordPanel = ({
 						<li>{providerLabel}로 다시 로그인해요.</li>
 						<li>기존 계정 연동에서 새 비밀번호를 입력해요.</li>
 					</ol>
-					<Button
-						type="button"
+					<LinkFindButton
 						theme={theme}
-						reverse={theme === 'normal'}
-						light={theme === 'dark'}
-						width="w-full"
-						padding="py-2.5"
-						className="font-semibold min-h-[44px]"
 						onClick={onBack}
 					>
 						연동 화면으로 돌아가기
-					</Button>
-					<button
-						type="button"
-						className={clsx(linkButtonClass, mutedClass)}
+					</LinkFindButton>
+					<LinkFindButton
+						appearance="action"
 						disabled={cooldown > 0}
 						onClick={() => { void sendResetMail(); }}
 					>
 						{cooldown > 0 ? `${cooldown}초 후 다시 보내기` : '메일 다시 보내기'}
-					</button>
-					<button
-						type="button"
-						className={clsx(linkButtonClass, mutedClass)}
+					</LinkFindButton>
+					<LinkFindButton
+						appearance="action"
 						onClick={() => setState('form')}
 					>
 						다른 이메일로 다시 입력
-					</button>
+					</LinkFindButton>
 				</div>
 			) : (
 				<>
@@ -270,9 +265,13 @@ const LinkFindPasswordPanel = ({
 								찾은 이메일 <span className="break-all">{hint.maskedEmail}</span>의 전체 주소를 입력해 주세요.
 							</p>
 						)}
-						<button type="button" className={clsx(linkButtonClass, 'self-start', mutedClass)} onClick={onGoFindEmail} disabled={sending}>
+						<LinkFindButton
+							theme={theme}
+							onClick={onGoFindEmail}
+							disabled={sending}
+						>
 							이메일이 기억나지 않나요?
-						</button>
+						</LinkFindButton>
 					</div>
 
 					<div className="flex flex-col gap-1">
@@ -301,28 +300,28 @@ const LinkFindPasswordPanel = ({
 					</p>
 
 					{state === 'error' && (
-						<p role="alert" className="text-sm text-red-400">메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+						<p role="alert" className="text-sm text-red-400">{rateLimitMessage ?? '메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'}</p>
 					)}
 
-					<Button
-						type="button"
-						theme={theme}
-						reverse={theme === 'normal'}
-						light={theme === 'dark'}
-						neonVariant="magenta"
-						width="w-full"
-						padding="py-2.5"
-						fontSize="text-base"
-						className="font-semibold min-h-[44px]"
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+					)}
+
+					<LinkFindButton
+						appearance="action"
 						onClick={() => { void sendResetMail(); }}
-						disabled={sending}
+						disabled={sending || isCooldownActive}
 					>
 						{sending ? '보내는 중...' : state === 'error' ? '다시 시도' : '재설정 메일 보내기'}
-					</Button>
+					</LinkFindButton>
 
-					<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={onBack} disabled={sending}>
+					<LinkFindButton
+						theme={theme}
+						onClick={onBack}
+						disabled={sending}
+					>
 						연동 화면으로 돌아가기
-					</button>
+					</LinkFindButton>
 				</>
 			)}
 		</div>

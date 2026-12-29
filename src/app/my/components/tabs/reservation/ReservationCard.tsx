@@ -15,7 +15,10 @@ import { EventStatus } from '@/types/model/events';
 import useToast from '@/hooks/useToast';
 import clsx from 'clsx';
 import { formatKst } from '@/util/kstDateTime';
-import CopyButton from '@/components/base/CopyButton';
+import CopyIconButton from '@/components/base/CopyIconButton';
+import DepositAccountLine from './DepositAccountLine';
+import { MyCancelledTicket } from '@/api/myReservationCancellations';
+import { getReservationCancellationSummary } from '@/util/reservationCancellation';
 
 interface ReservationCardProps {
 	reservation: ReservationWithEventDto;
@@ -27,6 +30,7 @@ interface ReservationCardProps {
 	setExpandedPaymentInfo: (id: string | null) => void;
 	handleCancelReservation: (id: string) => void;
 	isCancelling: boolean;
+	cancelledTickets?: MyCancelledTicket[];
 }
 
 const ReservationCard = ({
@@ -38,9 +42,12 @@ const ReservationCard = ({
 	expandedPaymentInfo,
 	setExpandedPaymentInfo,
 	handleCancelReservation,
-	isCancelling
+	isCancelling,
+	cancelledTickets = []
 }: ReservationCardProps) => {
 	const { showToast } = useToast();
+	const cancellationSummary = getReservationCancellationSummary(reservation.quantity, cancelledTickets);
+	const allTicketsCancelled = reservation.quantity > 0 && cancelledTickets.length >= reservation.quantity;
 	// 공연 매진 상태 확인
 	const [isCheckingStatus, setIsCheckingStatus] = useState(false);
 	const [hasCheckedStatus, setHasCheckedStatus] = useState(false); // 상태 확인 여부
@@ -229,7 +236,18 @@ const ReservationCard = ({
 					</div>
 				</div>
 
-				{/* 상태별 안내 메시지 */}
+				{cancellationSummary && (
+				<div className={clsx(
+					"mt-3 p-3 rounded-lg border text-sm font-medium",
+					theme === "normal" ? "bg-orange-50 border-orange-200 text-orange-800" :
+						theme === "dark" ? "bg-orange-900/20 border-orange-500/50 text-orange-200" :
+							"bg-black/40 border-orange-300/60 text-orange-200"
+				)}>
+					{cancellationSummary.text}
+				</div>
+			)}
+
+			{/* 상태별 안내 메시지 */}
 				{(() => {
 					const statusConfig = {
 						[ReservationStatus.Confirmed]: {
@@ -254,6 +272,20 @@ const ReservationCard = ({
 
 					const config = statusConfig[reservation.status];
 					if (!config) return null;
+
+					if (reservation.status === ReservationStatus.Confirmed && allTicketsCancelled) {
+						return (
+							<div className={clsx(
+								"mt-3 p-3 rounded-lg border text-sm flex items-center gap-2",
+								theme === "normal"
+									? "bg-gray-100 border-gray-200 text-gray-600"
+									: "bg-white/5 border-white/15 text-gray-300"
+							)}>
+								<span className="w-2 h-2 rounded-full bg-gray-400"></span>
+								모든 티켓이 취소됐어요
+							</div>
+						);
+					}
 
 					return (
 						<>
@@ -355,127 +387,82 @@ const ReservationCard = ({
 												</div>
 											)}
 
-											{/* 입금해야 할 금액 */}
+											{/* 입금 정보 묶음 */}
 											<ThemeDiv isChildren className="p-3 rounded-lg">
-												<div className="text-center text-sm">
-													<div className={clsx(
-														"text-xs font-medium uppercase tracking-wide mb-1",
-														theme === "normal" ? "text-gray-500" :
-															theme === "dark" ? "text-gray-300" :
-																"text-gray-200"
-													)}>
-														입금해야 할 금액
-													</div>
-													<div className="flex items-center justify-center gap-2">
-														<span className={clsx(
-															"font-bold",
-															theme === "normal" ? "text-gray-900" :
-																theme === "dark" ? "text-white" :
-																	"text-white"
-														)}>
-															{((reservation.events?.ticketPrice || 0) * reservation.quantity).toLocaleString()}원
-														</span>
-														<CopyButton
-															text={String((reservation.events?.ticketPrice || 0) * reservation.quantity)}
-															successMessage="입금 금액을 복사했어요"
-															ariaLabel="입금 금액 복사"
-															theme={theme}
-														/>
-													</div>
-												</div>
-											</ThemeDiv>
-
-											{/* 입금 계좌 정보 */}
-											{paymentAccounts.map((account, index) => (
-												<ThemeDiv key={account.id} isChildren className="p-3 rounded-lg">
-													{index > 0 && (
-														<div className="border-t border-gray-200/20 pt-3 mb-3">
-															<p className="text-xs opacity-50 text-center">또는</p>
-														</div>
-													)}
-													<div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-														<div className="space-y-1 text-xs">
-															<div className={clsx(
-																"font-medium uppercase tracking-wide",
-																theme === "normal" ? "text-gray-500" :
-																	theme === "dark" ? "text-gray-300" :
-																		"text-gray-200"
-															)}>
-																은행
-															</div>
-															<div className={clsx(
-																"font-medium",
-																theme === "normal" ? "text-gray-700" :
-																	theme === "dark" ? "text-white" :
-																		"text-white"
-															)}>
-																{account.bankName}
-															</div>
-														</div>
-														<div className="space-y-1 text-xs">
-															<div className={clsx(
-																"font-medium uppercase tracking-wide",
-																theme === "normal" ? "text-gray-500" :
-																	theme === "dark" ? "text-gray-300" :
-																		"text-gray-200"
-															)}>
-																계좌번호
-															</div>
-															<div className="flex items-center gap-2">
-																<span className={clsx(
-																	"font-mono font-medium break-all",
-																	theme === "normal" ? "text-gray-700" :
-																		theme === "dark" ? "text-white" :
-																			"text-white"
-																)}>
-																	{account.accountNumber}
-																</span>
-																<CopyButton
-																	text={account.accountNumber}
-																	successMessage="계좌번호를 복사했어요"
-																	ariaLabel="계좌번호 복사"
-																	theme={theme}
-																/>
-															</div>
-														</div>
-													</div>
-													<div className="mt-3 space-y-1 text-xs">
+												{/* 입금해야 할 금액 */}
+													<div className="text-center text-sm">
 														<div className={clsx(
-															"text-xs font-medium uppercase tracking-wide",
+															"text-xs font-medium uppercase tracking-wide mb-1",
 															theme === "normal" ? "text-gray-500" :
 																theme === "dark" ? "text-gray-300" :
 																	"text-gray-200"
 														)}>
-															예금주
+															입금해야 할 금액
 														</div>
-														<div className={clsx(
-															"font-medium",
-															theme === "normal" ? "text-gray-700" :
-																theme === "dark" ? "text-white" :
-																	"text-white"
-														)}>
-															{account.accountHolder}
+														<div className="flex items-center justify-center gap-2">
+															<span className={clsx(
+																"font-bold",
+																theme === "normal" ? "text-gray-900" :
+																	theme === "dark" ? "text-white" :
+																		"text-white"
+															)}>
+																{((reservation.events?.ticketPrice || 0) * reservation.quantity).toLocaleString()}원
+															</span>
+															<CopyIconButton
+																iconOnly
+																text={String((reservation.events?.ticketPrice || 0) * reservation.quantity)}
+																successMessage="입금 금액을 복사했어요"
+																ariaLabel="입금 금액 복사"
+																theme={theme}
+															/>
 														</div>
 													</div>
-													{account.description && (
-														<div className={clsx(
-															"mt-3 p-3 rounded-lg",
-															theme === "normal" ? "bg-gray-50 border border-gray-200" :
-																theme === "dark" ? "bg-gray-800/50 border border-gray-600/50" :
-																	"bg-gray-900/50 border border-gray-600/50"
-														)}>
-															<p className={clsx(
-																"text-xs",
-																theme === "normal" ? "text-gray-700" :
-																	theme === "dark" ? "text-gray-300" :
-																		"text-gray-300"
+
+												{/* 입금 계좌 정보 */}
+												{paymentAccounts.map((account, index) => (
+													<div key={account.id} className={clsx(
+														"mt-3 pt-3 border-t",
+														theme === "normal" ? "border-black/10" : "border-white/15"
+													)}>
+														{index > 0 && (
+															<div className="mb-3">
+																<p className="text-xs opacity-50 text-center">또는</p>
+															</div>
+														)}
+														<DepositAccountLine
+															bankName={account.bankName}
+															accountNumber={account.accountNumber}
+															accountHolder={account.accountHolder}
+															theme={theme}
+														/>
+														{account.description && (
+															<div className={clsx(
+																"mt-3 p-3 rounded-lg",
+																theme === "normal" ? "bg-gray-50 border border-gray-200" :
+																	theme === "dark" ? "bg-gray-800/50 border border-gray-600/50" :
+																		"bg-gray-900/50 border border-gray-600/50"
 															)}>
-																{account.description}
-															</p>
-														</div>
-													)}
-												</ThemeDiv>
-											))}
+																<div className={clsx(
+																	"text-xs font-medium uppercase tracking-wide mb-1",
+																	theme === "normal" ? "text-gray-500" :
+																		theme === "dark" ? "text-gray-300" :
+																			"text-gray-200"
+																)}>
+																	입금 안내
+																</div>
+																<p className={clsx(
+																	"text-xs",
+																	theme === "normal" ? "text-gray-700" :
+																		theme === "dark" ? "text-gray-300" :
+																			"text-gray-300"
+																)}>
+																	{account.description}
+																</p>
+															</div>
+														)}
+													</div>
+												))}
+											</ThemeDiv>
 										</motion.div>
 									)}
 								</div>

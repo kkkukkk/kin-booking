@@ -18,11 +18,64 @@ export const normalizeRecoveryName = (name: string): string => name.trim().repla
 /** 전화번호: 숫자만 */
 export const normalizeRecoveryPhone = (phone: string): string => phone.replace(/[^0-9]/g, '');
 
+const FIND_CLIENT_KEY = 'kb_find_client_key';
+let memoryFindClientKey: string | null = null;
+let findClientKeyUnpersisted = false;
+
+const isValidFindClientKey = (value: string | null): value is string =>
+	value !== null &&
+	value.length >= 8 &&
+	value.length <= 128 &&
+	/^[A-Za-z0-9_-]+$/.test(value);
+
+const getFindClientKey = (): string => {
+	let storage: Storage | null = null;
+	try {
+		storage = window.sessionStorage;
+		const stored = storage.getItem(FIND_CLIENT_KEY);
+		if (isValidFindClientKey(stored)) {
+			memoryFindClientKey = stored;
+			findClientKeyUnpersisted = false;
+			return stored;
+		}
+	} catch {
+		storage = null;
+	}
+
+	const key = memoryFindClientKey && (!storage || findClientKeyUnpersisted)
+		? memoryFindClientKey
+		: crypto.randomUUID();
+	memoryFindClientKey = key;
+	try {
+		if (storage) {
+			storage.setItem(FIND_CLIENT_KEY, key);
+			findClientKeyUnpersisted = false;
+		} else {
+			findClientKeyUnpersisted = true;
+		}
+	} catch {
+		findClientKeyUnpersisted = true;
+	}
+	return key;
+};
+
+/** 계정 찾기 요청 제한 오류만 계정 존재 여부와 무관한 안내로 바꾼다. */
+export const getAccountRecoveryRateLimitMessage = (error: unknown): string | null => {
+	if (!error || typeof error !== 'object') return null;
+	const e = error as Record<string, unknown>;
+	if (e.code !== 'PT429' && e.message !== 'RATE_LIMITED') return null;
+	let retryAfter = Number(e.details) || 60;
+	if (!Number.isFinite(retryAfter)) retryAfter = 60;
+	const minutes = Math.max(1, Math.ceil(retryAfter / 60));
+	return `요청이 많아요. 약 ${minutes}분 후 다시 시도해 주세요.`;
+};
+
 /** 이름 + 휴대폰 번호로 마스킹된 이메일과 로그인 수단을 조회한다. 일치하지 않으면 빈 배열. */
 export const findUserEmailByNameAndPhone = async (name: string, phone: string): Promise<FoundAccountEmail[]> => {
 	const { data, error } = await supabase.rpc('find_user_email_by_name_and_phone', {
 		p_name: normalizeRecoveryName(name),
 		p_phone: normalizeRecoveryPhone(phone),
+		p_client_key: getFindClientKey(),
 	});
 	if (error) throw error;
 	if (!Array.isArray(data)) return [];
@@ -71,6 +124,7 @@ export const checkPasswordResetByEmailAndPhone = async (email: string, phone: st
 	const { data, error } = await supabase.rpc('check_password_reset_by_email_and_phone', {
 		p_email: email.trim().toLowerCase(),
 		p_phone: normalizeRecoveryPhone(phone),
+		p_client_key: getFindClientKey(),
 	});
 	if (error) throw error;
 	const first: unknown = Array.isArray(data) ? data[0] : data;

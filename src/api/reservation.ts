@@ -1,7 +1,6 @@
 import {
 	ConfirmReservationPaymentInput,
 	ConfirmReservationResult,
-	buildConfirmTicketData,
 	parseConfirmReservationResult,
 } from '@/util/confirmReservation';
 import { PaginationParams } from "@/util/pagination/type";
@@ -10,7 +9,6 @@ import { getPaginationRange } from "@/util/pagination/pagination";
 import {toCamelCaseKeys, toSnakeCaseKeys} from "@/util/case/case";
 import { CreateReservationDto, FetchReservationDto, FetchReservationResponseDto, ReservationWithEventDto } from "@/types/dto/reservation";
 import { Reservation } from "@/types/model/reservation";
-import { generateRandomGradient, generateNeonGradient } from "@/util/gradientGenerator";
 
 export const fetchReservation = async (params?: PaginationParams & FetchReservationDto): Promise<FetchReservationResponseDto> => {
 	let query = supabase.from('reservations').select('*', { count: 'exact' });
@@ -163,30 +161,12 @@ export const approveReservation = async (reservationId: string): Promise<void> =
 		throw new Error(`좌석 수 부족: 요청 ${reservation.quantity}석, 남은 좌석 ${availableSeats}석`);
 	}
 	
-	// 4. Rare 티켓 정보 미리 계산
-	const ticketData = [];
-	for (let i = 0; i < reservation.quantity; i++) {
-		const isRare = Math.random() < 0.02; // 2% 확률
-		let color = event.ticket_color; // 기본 색상
-		
-		if (isRare) {
-			// 희귀 티켓인 경우 1/2 확률로 그라데이션 또는 네온 선택
-			const useNeon = Math.random() < 0.5; // 50% 확률
-			color = useNeon ? generateNeonGradient() : generateRandomGradient();
-		}
-		
-		ticketData.push({
-			color,
-			is_rare: isRare
-		});
-	}
-	
 	// 5. 트랜잭션으로 예매 승인과 티켓 생성 (취소된 티켓 번호 재사용)
 	const { error: transactionError } = await supabase.rpc('approve_reservation_safe', {
 		p_reservation_id: reservationId,
 		p_event_id: reservation.event_id,
 		p_user_id: reservation.user_id,
-		p_ticket_data: ticketData
+		p_ticket_data: null
 	});
 
 	if (transactionError) throw transactionError;
@@ -233,17 +213,10 @@ export const confirmReservationWithPayment = async (
 		throw new Error(`좌석 수 부족: 요청 ${reservation.quantity}석, 남은 좌석 ${availableSeats}석`);
 	}
 
-	// 4. 티켓 데이터 (희귀 여부·희귀 색만 정하고, 일반 티켓 색은 DB가 채운다)
-	const ticketData = buildConfirmTicketData(
-		reservation.quantity,
-		Math.random,
-		(useNeon) => (useNeon ? generateNeonGradient() : generateRandomGradient()),
-	);
-
 	// 5. 입금 저장 + 확정 + 티켓 생성
 	const { data, error } = await supabase.rpc('confirm_reservation_with_payment', {
 		p_reservation_id: input.reservationId,
-		p_ticket_data: ticketData,
+		p_ticket_data: null,
 		p_amount: input.amount,
 		p_account_holder: input.accountHolder,
 		p_note: input.note.trim() ? input.note : null,

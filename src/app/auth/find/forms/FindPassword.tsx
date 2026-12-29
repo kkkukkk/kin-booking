@@ -13,9 +13,11 @@ import useToast from "@/hooks/useToast";
 import { supabase } from "@/lib/supabaseClient";
 import {
 	checkPasswordResetByEmailAndPhone,
+	getAccountRecoveryRateLimitMessage,
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
 	SOCIAL_ONLY_ACCOUNT_MESSAGE,
 } from "@/api/accountRecovery";
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { useKakaoLogin } from "@/hooks/api/useAuth";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 import clsx from "clsx";
@@ -27,9 +29,11 @@ const FindPassword = () => {
 	const [checking, setChecking] = useState<boolean>(false);
 	const [hasResult, setHasResult] = useState<boolean | null>(null);
 	const { showToast } = useToast();
+	const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
 	const [socialOnlyMessage, setSocialOnlyMessage] = useState<string | null>(null);
 	const [socialOnlyKakao, setSocialOnlyKakao] = useState(false);
 	const findLockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
 
 	const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -50,13 +54,14 @@ const FindPassword = () => {
 	};
 
 	const handleFindPassword = async () => {
-		if (findLockRef.current) return;
+		if (findLockRef.current || isCoolingDown()) return;
 		const normalizedEmail = email.trim().toLowerCase();
 
 		findLockRef.current = true;
 		setChecking(true);
 		setSocialOnlyMessage(null);
 		setHasResult(null);
+		setRateLimitMessage(null);
 
 		try {
 			const account = await checkPasswordResetByEmailAndPhone(normalizedEmail, phoneNumber);
@@ -101,6 +106,13 @@ const FindPassword = () => {
 				setHasResult(true);
 			}
 		} catch (error) {
+			const limited = getAccountRecoveryRateLimitMessage(error);
+			if (limited) {
+				setRateLimitMessage(limited);
+				startCooldown(error);
+				setHasResult(null);
+				return;
+			}
 			console.error("비밀번호 찾기 확인 실패:", error);
 			showToast({
 				message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
@@ -165,7 +177,7 @@ const FindPassword = () => {
 						fontSize={"text-sm md:text-base font-semibold"}
 						padding={"px-2 py-1.5"}
 						onClick={handleFindPassword}
-						disabled={checking || email.trim() === "" || phoneNumber.trim() === ""}
+						disabled={checking || isCooldownActive || email.trim() === "" || phoneNumber.trim() === ""}
 					>
 						{
 							checking ? (
@@ -180,6 +192,10 @@ const FindPassword = () => {
 					className={"mt-4 text-sm md:text-base min-h-[20px] transition-all duration-300 ease-in-out break-words whitespace-normal break-normal"}
 				>
 
+					{rateLimitMessage && <p role="alert" className="text-red-400">{rateLimitMessage}</p>}
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
+					)}
 					{(hasResult !== null && hasResult === false) && <span className="text-red-400">해당하는 계정이 없어요!</span>}
 					{socialOnlyMessage && (
 						<div className="flex flex-col gap-3" role="status">

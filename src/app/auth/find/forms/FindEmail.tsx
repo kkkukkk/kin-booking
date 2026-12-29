@@ -11,6 +11,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import {
 	findUserEmailByNameAndPhone,
+	getAccountRecoveryRateLimitMessage,
 	FoundAccountEmail,
 	isKakaoOnlyAccount,
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
@@ -18,6 +19,7 @@ import {
 	normalizeRecoveryPhone,
 } from "@/api/accountRecovery";
 import { isValidPhoneNumber } from "@/util/validators";
+import useAccountRecoveryCooldown from "@/hooks/useAccountRecoveryCooldown";
 import { useKakaoLogin } from "@/hooks/api/useAuth";
 import { KakaoIcon } from "@/components/icon/KakaoIcon";
 import clsx from "clsx";
@@ -30,9 +32,11 @@ const FindEmail = () => {
 	const [phoneNumber, setPhoneNumber] = useState<string>("");
 	const [checking, setChecking] = useState<boolean>(false);
 	const [results, setResults] = useState<FoundAccountEmail[] | null>(null);
+	const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
 	const [lookupError, setLookupError] = useState<boolean>(false);
 	const [inputError, setInputError] = useState<string | null>(null);
 	const findLockRef = useRef(false);
+	const { cooldownSeconds, isCooldownActive, isCoolingDown, startCooldown } = useAccountRecoveryCooldown();
 	const { mutate: kakaoLogin, isPending: kakaoLoginPending } = useKakaoLogin();
 
 	const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,7 +52,7 @@ const FindEmail = () => {
 	};
 
 	const handleFindEmail = async () => {
-		if (findLockRef.current) return;
+		if (findLockRef.current || isCoolingDown()) return;
 
 		if (!normalizeRecoveryName(name)) {
 			setInputError("이름을 입력해주세요.");
@@ -64,11 +68,18 @@ const FindEmail = () => {
 		setChecking(true);
 		setResults(null);
 		setLookupError(false);
+		setRateLimitMessage(null);
 
 		try {
 			const found = await findUserEmailByNameAndPhone(name, phoneNumber);
 			setResults(found);
 		} catch (error) {
+			const limited = getAccountRecoveryRateLimitMessage(error);
+			if (limited) {
+				setRateLimitMessage(limited);
+				startCooldown(error);
+				return;
+			}
 			console.error("이메일 찾기 실패:", error);
 			setLookupError(true);
 		} finally {
@@ -140,10 +151,9 @@ const FindEmail = () => {
 						theme={"dark"}
 						width={"w-full"}
 						fontSize={"text-sm md:text-base font-semibold"}
-						padding={"px-2 py-2"}
-						className="min-h-[44px]"
+						padding={"px-2 py-1.5"}
 						onClick={() => { void handleFindEmail(); }}
-						disabled={checking}
+						disabled={checking || isCooldownActive}
 					>
 						{
 							checking ? (
@@ -203,6 +213,10 @@ const FindEmail = () => {
 					)}
 					{results && results.length === 0 && (
 						<span>입력한 이름과 휴대폰 번호로 가입된 계정이 없어요.</span>
+					)}
+					{rateLimitMessage && <span role="alert" className="text-red-400">{rateLimitMessage}</span>}
+					{isCooldownActive && (
+					<span className="mt-1 block text-sm text-red-400">{cooldownSeconds}초 후 다시 시도해 주세요</span>
 					)}
 					{lookupError && (
 						<span role="alert" className="text-red-400">이메일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.</span>

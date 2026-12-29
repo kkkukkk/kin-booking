@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCreatePaymentTransaction, usePaymentTransactionsByReservationId } from '@/hooks/api/usePaymentTransactions';
 import { useReservations } from '@/hooks/api/useReservations';
 import { useRefundRequestMappingByReservation } from '@/hooks/api/useRefundRequestMapping';
@@ -31,7 +31,7 @@ import RefundAmountInfo from './RefundAmountInfo';
 import RefundForm from './RefundForm';
 import TicketComparisonInfo from './TicketComparisonInfo';
 import { getPermissionErrorMessage } from '@/util/permissionError';
-import { formatKst, kstCalendarDayDiff } from '@/util/kstDateTime';
+import { kstCalendarDayDiff } from '@/util/kstDateTime';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 
 interface RefundInfoModalProps {
@@ -59,11 +59,23 @@ const RefundInfoModal = ({
     // 거래 이력 생성 뮤테이션
     const createTransactionMutation = useCreatePaymentTransaction();
 
-    // 입금 이력 조회
-    const { data: paymentTransactions } = usePaymentTransactionsByReservationId(ticketGroup.reservationId);
+    // 입금 이력 조회 (모달이 열려 있을 때만 조회해 열 때마다 새로 불러온다)
+    const {
+        data: paymentTransactions,
+        isFetched: isPaymentFetched,
+        isFetching: isPaymentFetching,
+        isError: isPaymentError,
+        refetch: refetchPayments,
+    } = usePaymentTransactionsByReservationId(isOpen ? ticketGroup.reservationId : '');
 
     // 예매 정보 조회 (이벤트 정보와 사용자 정보 포함)
-    const { data: reservationData } = useReservations({
+    const {
+        data: reservationData,
+        isFetched: isReservationFetched,
+        isFetching: isReservationFetching,
+        isError: isReservationError,
+        refetch: refetchReservation,
+    } = useReservations({
         id: ticketGroup.reservationId,
         page: 1,
         size: 1
@@ -75,19 +87,48 @@ const RefundInfoModal = ({
     const eventInfo = reservationInfo?.events;
 
     // 취소 신청 시 사용자가 고른 환불계좌 매핑 조회 (매핑은 모든 취소 신청에서 생성됨)
-    const { data: refundRequestMapping, isFetched: isMappingFetched } = useRefundRequestMappingByReservation(
+    const {
+        data: refundRequestMapping,
+        isFetched: isMappingFetched,
+        isFetching: isMappingFetching,
+        isError: isMappingError,
+        refetch: refetchMapping,
+    } = useRefundRequestMappingByReservation(
         ticketGroup.reservationId,
         ticketGroup.ownerId,
         ticketGroup.eventId,
-        ticketGroup.isTransferred
+        ticketGroup.isTransferred,
+        isOpen,
     );
-    
-    // 환불계좌 정보 조회: 매핑된 계좌를 사용하고, 매핑이 없는 기존 신청만 가장 최근 계좌로 폴백
-    const { data: refundAccounts } = useRefundAccountByUserId(ticketGroup.ownerId);
-    const mappedRefundAccount = refundAccounts?.find(account => account.id === refundRequestMapping?.refundAccountId);
-    const refundAccount = mappedRefundAccount ?? refundAccounts?.[0];
-    // 매핑이 없는 옛 신청 → 최근 계좌로 채움. 이 경우 '신청 시 입력한 계좌 아님'을 눈에 띄게 표시
-    const isFallbackRefundAccount = isMappingFetched && !!refundAccount && !mappedRefundAccount;
+
+    // 환불계좌 정보 조회: 취소 신청 때 저장된 매핑 계좌만 사용한다 (최근 계좌 폴백 없음)
+    const {
+        data: refundAccounts,
+        isFetched: isRefundAccountsFetched,
+        isFetching: isRefundAccountsFetching,
+        isError: isRefundAccountsError,
+        refetch: refetchRefundAccounts,
+    } = useRefundAccountByUserId(isOpen ? ticketGroup.ownerId : undefined);
+    const mappedRefundAccount = refundRequestMapping
+        ? refundAccounts?.find(account => account.id === refundRequestMapping.refundAccountId)
+        : undefined;
+    const refundAccount = mappedRefundAccount;
+
+    const isRefundDataFetching = isPaymentFetching || isReservationFetching || isMappingFetching || isRefundAccountsFetching;
+    const isRefundDataFetched = isPaymentFetched && isReservationFetched && isMappingFetched && isRefundAccountsFetched;
+    const isRefundDataError = isPaymentError || isReservationError || isMappingError || isRefundAccountsError;
+    // 이번 열림에서 첫 조회가 끝났는지. 끝나기 전에는 로딩, 실패하면 오류와 다시 시도를 보여 주고 저장을 막는다.
+    const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+    const initializedRef = useRef(false);
+    const isRefundDataLoading = isOpen && !hasLoadedOnce && !isRefundDataError;
+    const isSaveBlocked = !hasLoadedOnce || isRefundDataFetching || isRefundDataError;
+
+    const handleRetryRefundData = () => {
+        void refetchPayments();
+        void refetchReservation();
+        void refetchMapping();
+        void refetchRefundAccounts();
+    };
 
     // 입금 정보 (가장 최근 payment 타입)
     const paymentInfo = paymentTransactions?.find(t => t.paymentType === 'payment');
@@ -156,19 +197,39 @@ const RefundInfoModal = ({
     // 환불 정보 상태
     const [refundInfo, setRefundInfo] = useState(getDefaultValues());
 
-    // 기본값 업데이트 (양도된 티켓의 환불계좌 정보나 입금 정보가 변경되면)
+    // 모달을 닫으면 다음 열림을 위해 초기화한다.
     useEffect(() => {
+        if (isOpen) return;
+        initializedRef.current = false;
+        setHasLoadedOnce(false);
+        setRefundInfo({
+            refundAmount: 0,
+            refundBank: '',
+            refundAccount: '',
+            refundHolder: '',
+            note: '',
+        });
+    }, [isOpen]);
+
+    // 처음 조회가 끝난 뒤 한 번만 채운다. 이후 refetch로 관리자가 고친 값을 덮어쓰지 않는다.
+    useEffect(() => {
+        if (!isOpen || initializedRef.current) return;
+        if (isRefundDataError || isRefundDataFetching || !isRefundDataFetched) return;
+        initializedRef.current = true;
         setRefundInfo(getDefaultValues());
-    }, [getDefaultValues]);
+        setHasLoadedOnce(true);
+    }, [isOpen, isRefundDataError, isRefundDataFetching, isRefundDataFetched, getDefaultValues]);
 
     // 입력 핸들러
     const handleInputChange = (field: string, value: string | number) => {
+        if (!initializedRef.current) return;
         setRefundInfo(prev => ({ ...prev, [field]: value }));
     };
 
     // 환불 정보 저장
     const handleSubmit = async () => {
         if (!canRefund) return;
+        if (isSaveBlocked) return;
         // 유효성 검사
         if (!refundInfo.refundBank.trim()) {
             showToast({ message: '환불 은행을 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
@@ -264,6 +325,23 @@ const RefundInfoModal = ({
                     </h2>
                 </div>
 
+                {isRefundDataLoading && (
+                    <p className="text-sm text-center opacity-70 py-4" role="status">환불 계좌 정보를 불러오는 중...</p>
+                )}
+                {isRefundDataError && (
+                    <div className="rounded-lg border-2 border-red-500/50 bg-red-600/15 p-3 space-y-2" role="alert">
+                        <p className="font-bold text-sm text-red-500">환불 계좌 정보를 불러오지 못했습니다.</p>
+                        <Button
+                            theme={theme === 'neon' ? 'neon' : theme === 'dark' ? 'dark' : 'normal'}
+                            onClick={handleRetryRefundData}
+                            disabled={isRefundDataFetching}
+                            padding="px-3 py-1.5 md:py-1"
+                        >
+                            다시 시도
+                        </Button>
+                    </div>
+                )}
+
                 {/* 티켓 정보 비교 표시 */}
                 <TicketComparisonInfo
                     reservationInfo={reservationInfo || null}
@@ -279,6 +357,7 @@ const RefundInfoModal = ({
                     paymentInfo={paymentInfo || null}
                     defaultRefundAmount={defaultRefundAmount}
                     isFallbackWithoutPayment={isFallbackWithoutPayment}
+                    reservedQuantity={reservationInfo?.quantity}
                 />
 
                 {/* 환불 정책 정보 표시 */}
@@ -331,23 +410,27 @@ const RefundInfoModal = ({
                     )}
                 </div>
 
-                {/* 입금 정보 이력 표시 (입금 정보가 있을 때만) */}
-                {paymentInfo && paymentInfo.bankName && paymentInfo.accountNumber && (
+                {/* 입금 정보 (참고용): 입금 건이 있으면 입금자·금액·메모는 항상, 은행·계좌는 값이 있을 때만 */}
+                {paymentInfo && (
                     <div className={`${theme === 'neon' ? 'bg-blue-950/20' : theme === 'dark' ? 'bg-blue-950/20' : 'bg-blue-50'} border ${theme === 'neon' ? 'border-blue-400/50' : theme === 'dark' ? 'border-blue-400/50' : 'border-blue-200'} rounded-lg p-4 space-y-2`}>
                         <h3 className={`font-semibold text-sm ${theme === 'neon' ? 'text-blue-200' : theme === 'dark' ? 'text-blue-200' : 'text-blue-800'} mb-2`}>입금 정보 (참고용)</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                             <div className="flex flex-col">
                                 <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금자</span>
-                                <span className={`font-medium break-words`}>{paymentInfo.accountHolder}</span>
+                                <span className={`font-medium break-words`}>{paymentInfo.accountHolder || '-'}</span>
                             </div>
-                            <div className="flex flex-col">
-                                <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금 은행</span>
-                                <span className={`font-medium break-words`}>{paymentInfo.bankName}</span>
-                            </div>
-                            <div className="flex flex-col">
-                                <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금 계좌</span>
-                                <span className={`font-medium break-words`}>{paymentInfo.accountNumber}</span>
-                            </div>
+                            {paymentInfo.bankName && (
+                                <div className="flex flex-col">
+                                    <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금 은행</span>
+                                    <span className={`font-medium break-words`}>{paymentInfo.bankName}</span>
+                                </div>
+                            )}
+                            {paymentInfo.accountNumber && (
+                                <div className="flex flex-col">
+                                    <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금 계좌</span>
+                                    <span className={`font-medium break-words`}>{paymentInfo.accountNumber}</span>
+                                </div>
+                            )}
                             <div className="flex flex-col">
                                 <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs mb-1`}>입금 금액</span>
                                 <span className={`font-medium`}>
@@ -355,24 +438,17 @@ const RefundInfoModal = ({
                                 </span>
                             </div>
                         </div>
-                        {paymentInfo.note && (
-                            <div className="mt-2 pt-2 border-t border-blue-200">
-                                <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs`}>메모: {paymentInfo.note}</span>
-                            </div>
-                        )}
+                        <div className="mt-2 pt-2 border-t border-blue-200">
+                            <span className={`${theme === 'neon' ? 'text-blue-400' : theme === 'dark' ? 'text-blue-400' : 'text-blue-600'} text-xs`}>메모: {paymentInfo.note || '-'}</span>
+                        </div>
                     </div>
                 )}
 
-                {/* 매핑 없는 옛 신청: 최근 계좌 폴백 경고 */}
-                {isFallbackRefundAccount && (
+                {/* 매핑이 없는 옛 신청: 폼을 비워 두고 직접 입력하도록 안내 */}
+                {hasLoadedOnce && !isRefundDataError && !mappedRefundAccount && (
                     <div className="rounded-lg border-2 border-red-500/50 bg-red-600/15 p-3 flex items-start gap-2" role="alert">
                         <WarningIcon className="w-5 h-5 shrink-0 text-red-500" />
-                        <div>
-                            <p className="font-bold text-sm text-red-500">신청 시 입력한 계좌 아님</p>
-                            <p className="text-xs mt-1 text-red-400">
-                                취소 신청 시 선택한 환불계좌 기록(매핑)이 없어 소유자의 가장 최근 환불계좌를 표시하고 있습니다. 송금 전에 사용자에게 계좌를 확인해주세요.
-                            </p>
-                        </div>
+                        <p className="font-bold text-sm text-red-500">신청 시 입력한 환불 계좌 기록이 없습니다. 직접 입력해 주세요.</p>
                     </div>
                 )}
 
@@ -380,7 +456,7 @@ const RefundInfoModal = ({
                 {!isTransferredTicket && refundAccount && (
                     <div className={`${theme === 'neon' ? 'bg-yellow-950/20' : theme === 'dark' ? 'bg-yellow-950/20' : 'bg-yellow-50'} border ${theme === 'neon' ? 'border-yellow-400/50' : theme === 'dark' ? 'border-yellow-400/50' : 'border-yellow-200'} rounded-lg p-4 space-y-2`}>
                         <h3 className={`font-semibold text-sm ${theme === 'neon' ? 'text-yellow-200' : theme === 'dark' ? 'text-yellow-200' : 'text-yellow-800'} mb-2`}>
-                            일반 티켓 환불 계좌
+                            환불 계좌 정보
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                             <div className="flex flex-col">
@@ -395,30 +471,10 @@ const RefundInfoModal = ({
                                 <span className={`${theme === 'neon' ? 'text-yellow-400' : theme === 'dark' ? 'text-yellow-400' : 'text-yellow-600'} text-xs mb-1`}>환불 계좌</span>
                                 <span className={`font-medium break-words`}>{refundAccount.accountNumber}</span>
                             </div>
-                            <div className="flex flex-col">
-                                <span className={`${theme === 'neon' ? 'text-yellow-400' : theme === 'dark' ? 'text-yellow-400' : 'text-yellow-600'} text-xs mb-1`}>입력 일시</span>
-                                <span className={`font-medium`}>
-                                    {formatKst(refundAccount.createdAt, 'YYYY년 M월 D일 HH:mm')}
-                                </span>
-                            </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-yellow-200">
                             <span className={`${theme === 'neon' ? 'text-yellow-400' : theme === 'dark' ? 'text-yellow-400' : 'text-yellow-600'} text-xs`}>
-                                {mappedRefundAccount ? "* 취소 신청 시 소유자가 선택한 환불계좌가 자동으로 입력되었습니다." : "* 취소 신청 시 선택한 계좌 기록이 없어 소유자의 가장 최근 환불계좌를 표시합니다."}
-                            </span>
-                        </div>
-                    </div>
-                )}
-
-                {/* 환불계좌가 없는 일반 티켓 안내 메시지 */}
-                {!refundAccount && (
-                    <div className={`${theme === 'neon' ? 'bg-red-950/20' : theme === 'dark' ? 'bg-red-950/20' : 'bg-red-50'} border ${theme === 'neon' ? 'border-red-400/50' : theme === 'dark' ? 'border-red-400/50' : 'border-red-200'} rounded-lg p-4 space-y-2`}>
-                        <h3 className={`font-semibold text-sm ${theme === 'neon' ? 'text-red-200' : theme === 'dark' ? 'text-red-200' : 'text-red-800'} mb-2`}>
-                            환불계좌 정보 없음
-                        </h3>
-                        <div className="text-sm">
-                            <span className={`${theme === 'neon' ? 'text-red-300' : theme === 'dark' ? 'text-red-300' : 'text-red-600'}`}>
-                                * 사용자가 환불계좌 정보를 입력하지 않았습니다. 관리자가 직접 입력해주세요.
+                                * 취소 신청 시 소유자가 입력한 환불계좌가 자동으로 입력되었습니다.
                             </span>
                         </div>
                     </div>
@@ -443,31 +499,27 @@ const RefundInfoModal = ({
                                 <span className={`${theme === 'neon' ? 'text-green-400' : theme === 'dark' ? 'text-green-400' : 'text-green-600'} text-xs mb-1`}>환불 계좌</span>
                                 <span className={`font-medium break-words`}>{refundAccount.accountNumber}</span>
                             </div>
-                            <div className="flex flex-col">
-                                <span className={`${theme === 'neon' ? 'text-green-400' : theme === 'dark' ? 'text-green-400' : 'text-green-600'} text-xs mb-1`}>입력 일시</span>
-                                <span className={`font-medium`}>
-                                    {formatKst(refundAccount.createdAt, 'YYYY년 M월 D일 HH:mm')}
-                                </span>
-                            </div>
                         </div>
                         <div className="mt-2 pt-2 border-t border-green-200">
                             <span className={`${theme === 'neon' ? 'text-green-400' : theme === 'dark' ? 'text-green-400' : 'text-green-600'} text-xs`}>
-                                {mappedRefundAccount ? "* 양도받은 현재 소유자가 취소 신청 시 입력한 환불계좌(원 예매자 계좌 아님)가 자동으로 입력되었습니다." : "* 취소 신청 시 선택한 계좌 기록이 없어 현재 소유자의 가장 최근 환불계좌를 표시합니다."}
+                                * 양도받은 현재 소유자가 취소 신청 시 입력한 환불계좌(원 예매자 계좌 아님)가 자동으로 입력되었습니다.
                             </span>
                         </div>
                     </div>
                 )}
 
                 {/* 환불 정보 입력 폼 */}
-                <RefundForm
-                    refundInfo={refundInfo}
-                    onRefundInfoChange={handleInputChange}
-                    paymentInfo={paymentInfo || null}
-                    canInputRefund={canInputRefund}
-                    defaultRefundAmount={defaultRefundAmount}
-                    isRefundable={isRefundable}
-                    refundRateUnknown={refundRateUnknown}
-                />
+                {hasLoadedOnce && (
+                    <RefundForm
+                        refundInfo={refundInfo}
+                        onRefundInfoChange={handleInputChange}
+                        paymentInfo={paymentInfo || null}
+                        canInputRefund={canInputRefund}
+                        defaultRefundAmount={defaultRefundAmount}
+                        isRefundable={isRefundable}
+                        refundRateUnknown={refundRateUnknown}
+                    />
+                )}
             </div>
 
             {/* 액션 버튼 */}
@@ -484,7 +536,7 @@ const RefundInfoModal = ({
                     <Button
                         theme={theme === 'neon' ? 'neon' : theme === 'dark' ? 'dark' : 'dark'}
                         onClick={handleSubmit}
-                        disabled={createTransactionMutation.isPending}
+                        disabled={createTransactionMutation.isPending || isSaveBlocked}
                         reverse={theme === 'normal'}
                         padding="px-3 py-1.5 md:py-1"
                     >

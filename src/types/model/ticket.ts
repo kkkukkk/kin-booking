@@ -26,6 +26,7 @@ export interface Ticket {
   updatedAt: string;
   color: string | null;
   isRare: boolean;
+  rareVariant?: 'neon' | 'gradient' | null;
   ticketNumber: number;
 }
 

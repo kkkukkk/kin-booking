@@ -22,6 +22,7 @@ import { RootState } from "@/redux/store";
 import { ReservationStep } from "@/types/ui/reservationStep";
 import { fetchEventById } from "@/api/events";
 import { useActivePaymentAccounts } from "@/hooks/api/usePaymentAccounts";
+import { normalizeHolderName, validateHolderName } from "@/util/validateHolderName";
 import { buildLoginPath, rememberPostLoginRedirect } from "@/util/postLoginRedirect";
 
 const EventReservationClient = () => {
@@ -61,7 +62,7 @@ const EventReservationClient = () => {
 				if (parsed.isCompleted && parsed.step === 'payment') {
 					setStep('payment');
 					setQuantity(parsed.quantity);
-					setTicketHolder(parsed.ticketHolder);
+					setTicketHolder(typeof parsed.ticketHolder === 'string' ? normalizeHolderName(parsed.ticketHolder) : parsed.ticketHolder);
 					setIsReservationCompleted(true);
 				}
 			} catch (error) {
@@ -107,8 +108,11 @@ const EventReservationClient = () => {
 	if (sessionLoading || !session?.user) return null;
 
 	const event = data!;
+	const normalizedTicketHolder = normalizeHolderName(ticketHolder);
+	const isTicketHolderValid = validateHolderName(ticketHolder);
 
 	const handleReservation = async () => {
+		if (!isTicketHolderValid) return;
 		if (!session?.user || !appUserId) {
 			showToast({ message: '로그인 후 예매가 가능해요!', iconType: 'warning', autoCloseTime: 3000 });
 			const returnPath = `/events/${eventId}/reservation`;
@@ -152,7 +156,7 @@ const EventReservationClient = () => {
 					userId: appUserId,
 					eventId: currentEventData.eventId,
 					quantity: quantity,
-					ticketHolder: ticketHolder,
+					ticketHolder: normalizedTicketHolder,
 				});
 			} catch (err) {
 				const message = err instanceof Error ? err.message : '';
@@ -165,10 +169,11 @@ const EventReservationClient = () => {
 				isCompleted: true,
 				step: 'payment',
 				quantity,
-				ticketHolder,
+				ticketHolder: normalizedTicketHolder,
 				timestamp: Date.now()
 			};
 			localStorage.setItem(`reservation_${eventId}`, JSON.stringify(reservationState));
+			setTicketHolder(normalizedTicketHolder);
 			setIsReservationCompleted(true);
 
 			// 예매 성공 후 payment 단계로 이동
@@ -208,7 +213,7 @@ const EventReservationClient = () => {
 						key="payment"
 						event={event}
 						quantity={quantity}
-						ticketHolder={ticketHolder}
+						ticketHolder={normalizedTicketHolder}
 						paymentAccounts={paymentAccounts}
 						onGoToMyPage={() => router.push('/my?tab=reservations')}
 						eventId={eventId}
@@ -234,6 +239,8 @@ const EventReservationClient = () => {
 			if (isConfirming || isPending || isSubmittingRef.current) {
 				return;
 			}
+			if (!isTicketHolderValid) return;
+
 			// 수량 검증
 			if (quantity > event.remainingQuantity) {
 				showToast({ 
@@ -244,6 +251,7 @@ const EventReservationClient = () => {
 				return;
 			}
 			
+			setTicketHolder(normalizedTicketHolder);
 			setIsConfirming(true);
 			try {
 				const confirmed = await showAlert({
@@ -331,7 +339,7 @@ const EventReservationClient = () => {
 						padding={"px-2 py-1.5"}
 						onClick={onNext}
 						reverse={theme === "normal"}
-						disabled={step === "confirm" && (isPending || isConfirming)}
+						disabled={step === "confirm" && (isPending || isConfirming || !isTicketHolderValid)}
 						className="font-semibold"
 					>
 						{step === "confirm" ? (isPending ? "예매 중..." : "예매하기") : "다음"}
