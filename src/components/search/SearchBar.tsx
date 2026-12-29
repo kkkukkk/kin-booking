@@ -46,6 +46,14 @@ interface SearchBarProps {
       options: { value: string; label: string }[];
       resetValue?: string;
     };
+    /** 인증 상태 등 그 외 추가 셀렉트 */
+    additionalSelects?: {
+      id: string;
+      value: string;
+      onChange: (value: string) => void;
+      options: { value: string; label: string }[];
+      resetValue?: string;
+    }[];
   };
   /** 리셋 시 상태 셀렉트를 되돌릴 값 (기본 '') */
   statusResetValue?: string;
@@ -85,6 +93,7 @@ const SearchBar = ({
     if (filters.status) filters.status.onChange(statusResetValue);
     if (filters.role) filters.role.onChange('');
     if (filters.extraSelect) filters.extraSelect.onChange(filters.extraSelect.resetValue ?? '');
+    filters.additionalSelects?.forEach(select => select.onChange(select.resetValue ?? ''));
   };
 
   useEffect(() => {
@@ -144,7 +153,7 @@ const SearchBar = ({
                 },
               }}
               transition={{ duration: 0.3, ease: 'easeInOut' }}
-              className="flex flex-col md:flex-row gap-3 items-center w-full mt-2 md:justify-end"
+              className={clsx("flex flex-col md:flex-row gap-3 items-center w-full mt-2 md:justify-end", filters.additionalSelects?.length && "md:flex-wrap")}
             >
               {filters.keyword && (
                 <Input
@@ -191,6 +200,18 @@ const SearchBar = ({
                   theme={theme}
                 />
               )}
+
+              {filters.additionalSelects?.map(select => (
+                <Select
+                  key={select.id}
+                  value={select.value}
+                  onChange={select.onChange}
+                  options={select.options}
+                  placeholder="선택"
+                  className="w-full md:w-1/5"
+                  theme={theme}
+                />
+              ))}
 
               {filters.dateRange && (
                 <div className="relative w-full md:min-w-[280px] md:w-1/5">

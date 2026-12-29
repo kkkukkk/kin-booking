@@ -59,6 +59,7 @@ export interface TicketWithEventDto {
   updatedAt: string;
   color: string;
   isRare: boolean;
+  rareVariant?: 'neon' | 'gradient' | null;
   ticketNumber: number;
   event: Events;
 }

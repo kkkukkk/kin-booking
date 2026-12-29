@@ -201,8 +201,8 @@ const UserAnonymizeModal = ({ user, managementInfo, theme, onClose, onAnonymized
 						onClick={handleClose}
 						disabled={isAnonymizing}
 						fontSize="text-sm"
-						padding="px-4 py-2"
-						className="font-semibold min-h-[44px]"
+						padding="px-3 py-1.5 md:py-1"
+						className="font-semibold"
 					>
 						취소
 					</Button>
@@ -211,7 +211,7 @@ const UserAnonymizeModal = ({ user, managementInfo, theme, onClose, onAnonymized
 						onClick={() => { void handleAnonymize(); }}
 						disabled={!confirmed || isAnonymizing || blockedByPendingRefund}
 						className={clsx(
-							'px-4 py-2 rounded text-sm font-semibold min-h-[44px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+							'px-3 py-1.5 md:py-1 rounded text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
 							dangerButtonClass,
 						)}
 					>

@@ -17,12 +17,6 @@ const providerClass = (provider: LoginProvider, theme: string) => {
 	return 'bg-gray-700 text-gray-200 border border-gray-600';
 };
 
-const unverifiedClass = (theme: string) => {
-	if (theme === 'normal') return 'bg-red-100 text-red-800 border border-red-300';
-	if (theme === 'neon') return 'bg-red-900/30 text-red-300 border border-red-500';
-	return 'bg-red-900/30 text-red-300 border border-red-600';
-};
-
 const LoginMethodBadges = ({ summary, theme }: LoginMethodBadgesProps) => {
 	if (summary.unknown || summary.providers.length === 0) {
 		return <span className="text-sm text-gray-400">-</span>;
@@ -36,9 +30,6 @@ const LoginMethodBadges = ({ summary, theme }: LoginMethodBadgesProps) => {
 					<span className={clsx(badgeBase, providerClass(provider, theme))}>{LOGIN_PROVIDER_LABEL[provider]}</span>
 				</span>
 			))}
-			{summary.unverifiedEmailOnly && (
-				<span className={clsx(badgeBase, unverifiedClass(theme))}>미인증</span>
-			)}
 		</div>
 	);
 };

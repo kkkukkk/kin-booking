@@ -168,6 +168,8 @@ const TicketCard = ({
   }
   */
 
+  if (status === TicketStatus.Cancelled) return null
+
   return (
     <div
       className="relative max-w-md mx-auto my-6"

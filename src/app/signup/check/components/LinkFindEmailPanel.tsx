@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import Input from '@/components/base/Input';
-import Button from '@/components/base/Button';
+import LinkFindButton from './LinkFindButton';
 import {
 	findUserEmailByNameAndPhone,
+	getAccountRecoveryRateLimitMessage,
 	FoundAccountEmail,
 	isKakaoOnlyAccount,
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
@@ -18,8 +19,8 @@ import { Theme } from '@/types/ui/theme';
 interface LinkFindEmailPanelProps {
 	theme: Theme;
 	providerLabel: string;
-	onBack: (hintMaskedEmail?: string) => void;
-	onGoFindPassword: (phone: string, maskedEmail: string | null) => void;
+	onBack: (hints?: string[]) => void;
+	onGoFindPassword: (phone: string, maskedEmail: string | null, maskedEmails: string[]) => void;
 	onSignupNew: () => void;
 }
 
@@ -27,9 +28,30 @@ type LookupState =
 	| { kind: 'idle' }
 	| { kind: 'loading' }
 	| { kind: 'done'; results: FoundAccountEmail[] }
-	| { kind: 'error' };
+	| { kind: 'error'; message?: string };
 
 const MAX_VISIBLE_RESULTS = 3;
+
+/** 마스킹 결과가 같은 행은 하나로 합치고, 각 행의 로그인 수단은 유지한다. */
+export const dedupeFoundEmails = (accounts: FoundAccountEmail[]): FoundAccountEmail[] => {
+	const unique = new Map<string, FoundAccountEmail>();
+	for (const account of accounts) {
+		const maskedEmail = account.maskedEmail.trim();
+		const key = maskedEmail.toLowerCase();
+		if (!key) continue;
+		const previous = unique.get(key);
+		if (!previous) {
+			unique.set(key, { ...account, maskedEmail, providers: [...account.providers] });
+			continue;
+		}
+		unique.set(key, {
+			...previous,
+			providers: Array.from(new Set([...previous.providers, ...account.providers])),
+			hasEmailLogin: previous.hasEmailLogin || account.hasEmailLogin,
+		});
+	}
+	return Array.from(unique.values());
+};
 
 const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, onSignupNew }: LinkFindEmailPanelProps) => {
 	const [name, setName] = useState('');
@@ -74,6 +96,11 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 			const results = await findUserEmailByNameAndPhone(name, phone);
 			setState({ kind: 'done', results });
 		} catch (error) {
+			const limited = getAccountRecoveryRateLimitMessage(error);
+			if (limited) {
+				setState({ kind: 'error', message: limited });
+				return;
+			}
 			console.error('인라인 이메일 찾기 실패:', error);
 			setState({ kind: 'error' });
 		} finally {
@@ -103,13 +130,11 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 			: theme === 'neon'
 				? 'text-[var(--neon-yellow)] [text-shadow:0_0_8px_var(--neon-yellow-strong),0_0_18px_var(--neon-yellow-medium)]'
 				: 'text-white';
-	const linkButtonClass =
-		'min-h-[44px] px-2 text-sm underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-
-	const results = state.kind === 'done' ? state.results : [];
+	const results = state.kind === 'done' ? dedupeFoundEmails(state.results) : [];
 	const visible = results.slice(0, MAX_VISIBLE_RESULTS);
 	const selected = visible[selectedIndex] ?? visible[0] ?? null;
 	const firstMasked = selected?.maskedEmail ?? null;
+	const visibleMasked = visible.map((account) => account.maskedEmail);
 
 	return (
 		<div className="flex flex-col gap-3 w-full">
@@ -160,21 +185,13 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 				{phoneError && <p role="alert" className="text-sm text-red-400">{phoneError}</p>}
 			</div>
 
-			<Button
-				type="button"
-				theme={theme}
-				reverse={theme === 'normal'}
-				light={theme === 'dark'}
-				neonVariant="cyan"
-				width="w-full"
-				padding="py-2.5"
-				fontSize="text-base"
-				className="font-semibold min-h-[44px]"
+			<LinkFindButton
+				appearance="action"
 				onClick={() => { void handleFind(); }}
 				disabled={loading}
 			>
 				{loading ? '찾는 중...' : '이메일 찾기'}
-			</Button>
+			</LinkFindButton>
 
 			<div aria-live="polite" className="mt-1">
 				{state.kind === 'done' && results.length > 0 && (
@@ -187,7 +204,7 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 						)}
 						<ul className="flex flex-col gap-2">
 							{visible.map((account, index) => (
-								<li key={`${account.maskedEmail}-${index}`}>
+								<li key={account.maskedEmail.trim().toLowerCase()}>
 									<button
 										type="button"
 										aria-pressed={selectedIndex === index}
@@ -218,31 +235,27 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 						<p className={clsx('text-sm break-keep', mutedClass)}>
 							개인정보 보호를 위해 일부만 보여드려요. 연동 화면에 전체 이메일을 입력해 주세요.
 						</p>
-						<Button
-							type="button"
+						<LinkFindButton
 							theme={theme}
-							reverse={theme === 'normal'}
-							light={theme === 'dark'}
-							width="w-full"
-							padding="py-2.5"
-							className="font-semibold min-h-[44px]"
-							onClick={() => onBack(firstMasked ?? undefined)}
+							onClick={() => onBack(visibleMasked)}
 						>
 							연동 화면으로 돌아가기
-						</Button>
-						<div className="flex flex-wrap justify-center gap-2">
+						</LinkFindButton>
+						<div className="flex flex-col gap-3">
 							{visible.some((account) => account.hasEmailLogin) && (
-								<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={() => onGoFindPassword(normalizeRecoveryPhone(phone), firstMasked)}>
+								<LinkFindButton
+									theme={theme}
+									onClick={() => onGoFindPassword(normalizeRecoveryPhone(phone), firstMasked, visibleMasked)}
+								>
 									비밀번호도 잊으셨나요?
-								</button>
+								</LinkFindButton>
 							)}
-							<button
-								type="button"
-								className={clsx(linkButtonClass, mutedClass)}
+							<LinkFindButton
+								theme={theme}
 								onClick={() => setState({ kind: 'idle' })}
 							>
 								다시 찾기
-							</button>
+							</LinkFindButton>
 						</div>
 					</div>
 				)}
@@ -255,62 +268,49 @@ const LinkFindEmailPanel = ({ theme, providerLabel, onBack, onGoFindPassword, on
 						<p className={clsx('text-sm break-keep', mutedClass)}>
 							이름과 휴대폰 번호를 다시 확인해 주세요. 처음 이용하신다면 {providerLabel}로 새로 가입할 수 있어요.
 						</p>
-						<Button
-							type="button"
-							theme={theme}
-							reverse={theme === 'normal'}
-							light={theme === 'dark'}
-							width="w-full"
-							padding="py-2.5"
-							className="font-semibold min-h-[44px]"
+						<LinkFindButton
+							appearance="action"
 							onClick={() => setState({ kind: 'idle' })}
 						>
 							다시 입력하기
-						</Button>
-						<Button
-							type="button"
-							theme={theme}
-							reverse={theme === 'normal'}
-							light={theme === 'dark'}
-							neonVariant="green"
-							width="w-full"
-							padding="py-2.5"
-							className="font-semibold min-h-[44px]"
+						</LinkFindButton>
+						<LinkFindButton
+							appearance="action"
 							onClick={onSignupNew}
 						>
 							{providerLabel}로 신규 가입하기
-						</Button>
-						<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={() => onBack()}>
+						</LinkFindButton>
+						<LinkFindButton
+							theme={theme}
+							onClick={() => onBack()}
+						>
 							연동 화면으로 돌아가기
-						</button>
+						</LinkFindButton>
 					</div>
 				)}
 
 				{state.kind === 'error' && (
 					<div className={clsx('rounded-md p-4 flex flex-col gap-3', resultBoxClass)}>
 						<p ref={resultTitleRef} tabIndex={-1} role="alert" className="text-sm outline-none text-red-400">
-							이메일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.
+							{state.message ?? '이메일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'}
 						</p>
-						<Button
-							type="button"
-							theme={theme}
-							reverse={theme === 'normal'}
-							light={theme === 'dark'}
-							width="w-full"
-							padding="py-2.5"
-							className="font-semibold min-h-[44px]"
+						<LinkFindButton
+							appearance="action"
 							onClick={() => { void handleFind(); }}
 						>
 							다시 시도
-						</Button>
+						</LinkFindButton>
 					</div>
 				)}
 			</div>
 
 			{!(state.kind === 'done' && results.length > 0) && !(state.kind === 'done' && results.length === 0) && (
-				<button type="button" className={clsx(linkButtonClass, mutedClass)} onClick={() => onBack()}>
+				<LinkFindButton
+					theme={theme}
+					onClick={() => onBack()}
+				>
 					연동 화면으로 돌아가기
-				</button>
+				</LinkFindButton>
 			)}
 		</div>
 	);

@@ -5,6 +5,7 @@ import { CreateReservationDto, FetchReservationDto } from "@/types/dto/reservati
 import { createReservation, fetchReservation, fetchReservationWithEvent, cancelPendingReservation, approveReservation, confirmReservationWithPayment } from "@/api/reservation";
 import { ConfirmReservationPaymentInput, ConfirmReservationResult } from "@/util/confirmReservation";
 import { PaginationParams } from "@/util/pagination/type";
+import { fetchMyReservationCancellations } from '@/api/myReservationCancellations';
 
 export const useCreateReservation = () => {
 	const queryClient = useQueryClient();
@@ -74,6 +75,17 @@ export const useReservationsByUserId = (userId: string) => {
 		queryFn: () => fetchReservationWithEvent({ userId }),
 		enabled: !!userId,
 		retry: 1,
+	});
+};
+
+// 마이페이지 예매 내역의 취소 티켓 조회
+export const useMyReservationCancellations = (userId: string, reservationIds: string[]) => {
+	return useQuery({
+		queryKey: ['tickets', 'myReservationCancellations', userId, reservationIds],
+		queryFn: () => fetchMyReservationCancellations(reservationIds),
+		enabled: !!userId && reservationIds.length > 0,
+		retry: 1,
+		staleTime: 0,
 	});
 };
 

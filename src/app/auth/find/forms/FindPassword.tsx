@@ -13,6 +13,7 @@ import useToast from "@/hooks/useToast";
 import { supabase } from "@/lib/supabaseClient";
 import {
 	checkPasswordResetByEmailAndPhone,
+	getAccountRecoveryRateLimitMessage,
 	KAKAO_ONLY_ACCOUNT_MESSAGE,
 	SOCIAL_ONLY_ACCOUNT_MESSAGE,
 } from "@/api/accountRecovery";
@@ -27,6 +28,7 @@ const FindPassword = () => {
 	const [checking, setChecking] = useState<boolean>(false);
 	const [hasResult, setHasResult] = useState<boolean | null>(null);
 	const { showToast } = useToast();
+	const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
 	const [socialOnlyMessage, setSocialOnlyMessage] = useState<string | null>(null);
 	const [socialOnlyKakao, setSocialOnlyKakao] = useState(false);
 	const findLockRef = useRef(false);
@@ -57,6 +59,7 @@ const FindPassword = () => {
 		setChecking(true);
 		setSocialOnlyMessage(null);
 		setHasResult(null);
+		setRateLimitMessage(null);
 
 		try {
 			const account = await checkPasswordResetByEmailAndPhone(normalizedEmail, phoneNumber);
@@ -101,6 +104,12 @@ const FindPassword = () => {
 				setHasResult(true);
 			}
 		} catch (error) {
+			const limited = getAccountRecoveryRateLimitMessage(error);
+			if (limited) {
+				setRateLimitMessage(limited);
+				setHasResult(null);
+				return;
+			}
 			console.error("비밀번호 찾기 확인 실패:", error);
 			showToast({
 				message: "확인 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.",
@@ -180,6 +189,7 @@ const FindPassword = () => {
 					className={"mt-4 text-sm md:text-base min-h-[20px] transition-all duration-300 ease-in-out break-words whitespace-normal break-normal"}
 				>
 
+					{rateLimitMessage && <p role="alert" className="text-red-400">{rateLimitMessage}</p>}
 					{(hasResult !== null && hasResult === false) && <span className="text-red-400">해당하는 계정이 없어요!</span>}
 					{socialOnlyMessage && (
 						<div className="flex flex-col gap-3" role="status">

@@ -34,6 +34,19 @@ const PROVIDER_LABEL: Record<SignupMethod, string> = {
 	email: '이메일',
 };
 
+// 공용 tabs 애니메이션은 유지하고, 이 화면의 전환 시간만 65%로 줄인다.
+const signupCheckPanelVariants = {
+	...tabs,
+	animate: {
+		...tabs.animate,
+		transition: { ...tabs.animate.transition, duration: tabs.animate.transition.duration * 0.65 },
+	},
+	exit: {
+		...tabs.exit,
+		transition: { ...tabs.exit.transition, duration: tabs.exit.transition.duration * 0.65 },
+	},
+};
+
 type CheckView = 'signup' | 'link' | null;
 
 const SignupCheckClient = () => {
@@ -258,7 +271,7 @@ const SignupCheckClient = () => {
 				{view === 'signup' && (
 					<motion.div
 						key="signup-panel"
-						variants={tabs}
+						variants={signupCheckPanelVariants}
 						initial="initial"
 						animate="animate"
 						exit="exit"
@@ -283,7 +296,7 @@ const SignupCheckClient = () => {
 				{view === 'link' && canLinkAccount && (
 					<motion.div
 						key="link-panel"
-						variants={tabs}
+						variants={signupCheckPanelVariants}
 						initial="initial"
 						animate="animate"
 						exit="exit"
@@ -293,7 +306,6 @@ const SignupCheckClient = () => {
 							signupMethod={signupMethod}
 							providerLabel={providerLabel}
 							socialAuthId={session.user.id}
-							defaultEmail={session.user.email ?? ''}
 							resumeNotice={resumeNotice}
 							onFindModeChange={handleFindModeChange}
 							onSignupNew={handleSignupContinue}

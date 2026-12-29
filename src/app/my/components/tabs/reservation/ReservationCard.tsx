@@ -16,6 +16,8 @@ import useToast from '@/hooks/useToast';
 import clsx from 'clsx';
 import { formatKst } from '@/util/kstDateTime';
 import CopyButton from '@/components/base/CopyButton';
+import { MyCancelledTicket } from '@/api/myReservationCancellations';
+import { getReservationCancellationSummary } from '@/util/reservationCancellation';
 
 interface ReservationCardProps {
 	reservation: ReservationWithEventDto;
@@ -27,6 +29,7 @@ interface ReservationCardProps {
 	setExpandedPaymentInfo: (id: string | null) => void;
 	handleCancelReservation: (id: string) => void;
 	isCancelling: boolean;
+	cancelledTickets?: MyCancelledTicket[];
 }
 
 const ReservationCard = ({
@@ -38,9 +41,12 @@ const ReservationCard = ({
 	expandedPaymentInfo,
 	setExpandedPaymentInfo,
 	handleCancelReservation,
-	isCancelling
+	isCancelling,
+	cancelledTickets = []
 }: ReservationCardProps) => {
 	const { showToast } = useToast();
+	const cancellationSummary = getReservationCancellationSummary(reservation.quantity, cancelledTickets);
+	const allTicketsCancelled = reservation.quantity > 0 && cancelledTickets.length >= reservation.quantity;
 	// 공연 매진 상태 확인
 	const [isCheckingStatus, setIsCheckingStatus] = useState(false);
 	const [hasCheckedStatus, setHasCheckedStatus] = useState(false); // 상태 확인 여부
@@ -229,7 +235,18 @@ const ReservationCard = ({
 					</div>
 				</div>
 
-				{/* 상태별 안내 메시지 */}
+				{cancellationSummary && (
+				<div className={clsx(
+					"mt-3 p-3 rounded-lg border text-sm font-medium",
+					theme === "normal" ? "bg-orange-50 border-orange-200 text-orange-800" :
+						theme === "dark" ? "bg-orange-900/20 border-orange-500/50 text-orange-200" :
+							"bg-black/40 border-orange-300/60 text-orange-200"
+				)}>
+					{cancellationSummary.text}
+				</div>
+			)}
+
+			{/* 상태별 안내 메시지 */}
 				{(() => {
 					const statusConfig = {
 						[ReservationStatus.Confirmed]: {
@@ -254,6 +271,20 @@ const ReservationCard = ({
 
 					const config = statusConfig[reservation.status];
 					if (!config) return null;
+
+					if (reservation.status === ReservationStatus.Confirmed && allTicketsCancelled) {
+						return (
+							<div className={clsx(
+								"mt-3 p-3 rounded-lg border text-sm flex items-center gap-2",
+								theme === "normal"
+									? "bg-gray-100 border-gray-200 text-gray-600"
+									: "bg-white/5 border-white/15 text-gray-300"
+							)}>
+								<span className="w-2 h-2 rounded-full bg-gray-400"></span>
+								모든 티켓이 취소됐어요
+							</div>
+						);
+					}
 
 					return (
 						<>

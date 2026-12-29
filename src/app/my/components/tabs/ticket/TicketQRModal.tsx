@@ -51,6 +51,7 @@ const TicketQRModal = ({
 
   // QR 코드 생성 핸들러
   const handleGenerateQR = async () => {
+    if (ticketNumbers.length === 0) return;
     setIsProcessing(true);
     setError('');
     setResult(null);
@@ -101,7 +102,7 @@ const TicketQRModal = ({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || ticketNumbers.length === 0) return null;
 
   return (
     <Modal onClose={onClose}>

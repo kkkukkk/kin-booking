@@ -6,6 +6,7 @@ import { RootState } from '@/redux/store';
 import ThemeDiv from '@/components/base/ThemeDiv';
 import { useTicketsWithEventByOwnerId } from '@/hooks/api/useTickets';
 import { TicketWithEventDto } from '@/types/dto/ticket';
+import { TicketStatus } from '@/types/model/ticket';
 import TicketStack from '@/app/my/components/tabs/ticket/TicketStack';
 import { TicketIcon } from '@/components/icon/TicketIcon';
 import TicketsGuide from '@/app/my/components/tabs/ticket/TicketsGuide';
@@ -19,8 +20,8 @@ const TicketsTab = () => {
 	// 개별 티켓 조회 (rare 티켓 정보 포함)
 	const { data: tickets, isLoading, error } = useTicketsWithEventByOwnerId(appUserId ?? '');
 
-	// 데이터가 없으면 빈 배열
-	const safeTickets = Array.isArray(tickets) ? tickets : [];
+	// 취소된 티켓 번호는 재판매되므로 마이페이지 티켓 탭에서 제외한다.
+	const safeTickets = Array.isArray(tickets) ? tickets.filter(ticket => ticket.status !== TicketStatus.Cancelled) : [];
 
 	if (isLoading) {
 		return (

@@ -37,7 +37,7 @@ interface TicketStackProps {
 	eventInfo?: Events;
 }
 
-const TicketStack = ({
+const TicketStackContent = ({
 	eventId,
 	eventName,
 	tickets,
@@ -667,6 +667,15 @@ const TicketStack = ({
 			)}
 		</ThemeDiv>
 	);
+};
+
+const TicketStack = (props: TicketStackProps) => {
+	const tickets = useMemo(
+		() => props.tickets.filter(ticket => ticket.status !== TicketStatus.Cancelled),
+		[props.tickets],
+	);
+	if (tickets.length === 0) return null;
+	return <TicketStackContent {...props} tickets={tickets} />;
 };
 
 export default TicketStack;
