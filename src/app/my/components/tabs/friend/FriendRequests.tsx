@@ -17,6 +17,7 @@ import { NEON_VARIANTS } from '@/types/ui/neonVariant';
 import UserInfo from '@/components/user/UserInfo';
 import { useAlert } from '@/providers/AlertProvider';
 import clsx from 'clsx';
+import FriendEmptyState from './FriendEmptyState';
 import {FriendWithUser} from "@/types/dto/friends";
 import { formatKst } from '@/util/kstDateTime';
 
@@ -204,7 +205,7 @@ const FriendRequests = () => {
 
       {/* 요청 목록 */}
       {!requests || requests.length === 0 ? (
-        <div className="text-center">
+        <FriendEmptyState>
           <div className="my-6">
             <div className="relative mx-auto w-24 h-24">
               {/* 아이콘 배경 */}
@@ -234,7 +235,7 @@ const FriendRequests = () => {
               : '친구 요청을 보내면 확인할 수 있어요!'
             }
           </p>
-        </div>
+        </FriendEmptyState>
       ) : (
         <div className="space-y-3">
           {requests.map((request) => (

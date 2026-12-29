@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Button from "@/components/base/Button";
 import { useRouter } from "next/navigation";
 import { useTutorial } from "@/hooks/useTutorial";
+import { useSession } from "@/hooks/useSession";
 import TutorialOverlay from "@/components/tutorial/TutorialOverlay";
 import { mainPageTutorialSteps } from "@/components/tutorial/tutorialSteps";
 import { useEventsWithCurrentStatus } from "@/hooks/api/useEvents";
@@ -47,8 +48,12 @@ const MainClient = () => {
     isTutorialOpen,
     hasSeenTutorial,
     openTutorial,
+    closeTutorial,
     completeTutorial,
   } = useTutorial("main-page-tutorial-seen");
+
+  const { loading: sessionLoading, isLoggedIn } = useSession();
+  const wasLoggedInRef = useRef(false);
 
   const params = {
     status: [EventStatus.Ongoing, EventStatus.SoldOut, EventStatus.Pending],
@@ -82,13 +87,23 @@ const MainClient = () => {
   }, [isFetching, showSpinner, hideSpinner]);
 
   useEffect(() => {
-    if (!hasSeenTutorial) {
-      const timer = setTimeout(() => {
+    if (sessionLoading || !isLoggedIn || hasSeenTutorial) return;
+    const timer = setTimeout(() => {
+      if (localStorage.getItem("main-page-tutorial-seen") !== "true") {
         openTutorial();
-      }, 1000);
-      return () => clearTimeout(timer);
+      }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [sessionLoading, isLoggedIn, hasSeenTutorial, openTutorial]);
+
+  // 로그아웃으로 닫을 때는 완료한 것이 아니므로 본 기록을 남기지 않는다.
+  useEffect(() => {
+    if (sessionLoading) return;
+    if (wasLoggedInRef.current && !isLoggedIn) {
+      closeTutorial();
     }
-  }, [hasSeenTutorial, openTutorial]);
+    wasLoggedInRef.current = isLoggedIn;
+  }, [sessionLoading, isLoggedIn, closeTutorial]);
 
   const handleExploreEvents = () => {
     router.push('/events');

@@ -24,6 +24,7 @@ import { useAppUserId } from '@/hooks/api/useCanonicalUser';
 import { adminConfirmUserEmail, anonymizeWithdrawnUser, fetchUserManagementInfo } from '@/api/userManagement';
 import { AnonymizeWithdrawnUserResult, UserManagementInfoResult } from '@/types/model/userManagement';
 import { AdminConfirmUserEmailResult } from '@/api/userManagement';
+import { removeRefundQueries } from '@/hooks/api/refundQueryKeys';
 
 // 유저 검색 hook
 export const useUsers = (params?: PaginationParams & FetchUserDto) => {
@@ -208,6 +209,11 @@ export const useAnonymizeWithdrawnUser = () => {
 
 	return useMutation<AnonymizeWithdrawnUserResult, Error, string>({
 		mutationFn: (userId: string) => anonymizeWithdrawnUser(userId),
+		onSuccess: (result) => {
+			if (result.success) {
+				removeRefundQueries(queryClient);
+			}
+		},
 		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey: ['users'] });
 			queryClient.invalidateQueries({ queryKey: [USER_MANAGEMENT_INFO_QUERY_KEY] });

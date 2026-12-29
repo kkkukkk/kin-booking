@@ -8,6 +8,7 @@ import { useSearchUsers } from '@/hooks/api/useUsers';
 import useDebounce from '@/hooks/useDebounce';
 import { SearchIcon } from '@/components/icon/FriendIcons';
 import clsx from 'clsx';
+import FriendEmptyState from './FriendEmptyState';
 import UserSearchResult from './UserSearchResult';
 
 const AddFriend = () => {
@@ -62,15 +63,19 @@ const AddFriend = () => {
               ))}
             </div>
           ) : debouncedQuery.length >= 2 && searchResults && searchResults.length === 0 ? (
-            <div className="p-4 text-center">
-              <p className="text-sm opacity-70">검색 결과가 없어요!</p>
-            </div>
+            <FriendEmptyState>
+              <div>
+                <div className="p-4 text-center">
+                  <p className="text-sm opacity-70">검색 결과가 없어요!</p>
+                </div>
+              </div>
+            </FriendEmptyState>
           ) : null}
         </>
       )}
 
       {searchQuery.length === 0 && (
-        <div className="text-center">
+        <FriendEmptyState>
           <div className="my-6">
             <div className="relative mx-auto w-24 h-24 mb-4">
               {/* 검색 아이콘 배경 */}
@@ -91,7 +96,7 @@ const AddFriend = () => {
           <p className="text-sm opacity-70 mb-2 leading-relaxed">
             이름이나 이메일로 사용자를 검색하세요!
           </p>
-        </div>
+        </FriendEmptyState>
       )}
     </div>
   );

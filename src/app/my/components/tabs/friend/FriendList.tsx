@@ -10,6 +10,7 @@ import { useAlert } from '@/providers/AlertProvider';
 import { UsersIcon } from '@/components/icon/FriendIcons';
 import UserInfo from '@/components/user/UserInfo';
 import clsx from 'clsx';
+import FriendEmptyState from './FriendEmptyState';
 import { useState } from 'react';
 import { formatKst } from '@/util/kstDateTime';
 
@@ -82,7 +83,7 @@ const FriendList = () => {
 
   if (!currentFriends || currentFriends.length === 0) {
     return (
-      <div className="text-center">
+      <FriendEmptyState>
         <div className="my-6">
           <div className="relative mx-auto w-24 h-24 mb-4">
             {/* 친구 아이콘 배경 */}
@@ -103,7 +104,7 @@ const FriendList = () => {
         <p className="text-sm opacity-70 mb-2 leading-relaxed">
           새로운 친구를 추가해보세요!
         </p>
-      </div>
+      </FriendEmptyState>
     );
   }
 

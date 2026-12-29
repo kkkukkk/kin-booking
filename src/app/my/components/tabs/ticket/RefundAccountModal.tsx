@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Modal from '@/components/Modal';
 import { WarningIcon } from '@/components/icon/AlertIcons';
 import { Theme } from '@/types/ui/theme';
@@ -15,111 +15,105 @@ export interface RefundAccountModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	onSubmit: (accountInfo: { bankName: string; accountNumber: string; accountHolder: string; id?: string }) => void;
-	existingAccounts?: RefundAccount[];
+	/** 미리 채울 최근 환불 계좌. 없으면 빈 폼 */
+	prefillAccount?: RefundAccount | null;
+	/** 최근 계좌를 아직 조회하는 중인지 */
+	isPrefillLoading?: boolean;
 	isSubmitting?: boolean;
 	theme: Theme;
 	/** 같은 예매·같은 묶음에 이미 저장된 환불계좌가 있어, 입력한 계좌가 다른 취소 신청 건에도 적용된다는 안내를 보여줄지 */
 	showSharedAccountNotice?: boolean;
 }
 
+const normalize = (value: string) => value.trim();
+
 export const RefundAccountModal = ({
 	isOpen,
 	onClose,
 	onSubmit,
-	existingAccounts = [],
+	prefillAccount = null,
+	isPrefillLoading = false,
 	isSubmitting = false,
 	theme,
 	showSharedAccountNotice = false
 }: RefundAccountModalProps) => {
-	const [selectedAccountId, setSelectedAccountId] = useState<string>('');
 	const [bankName, setBankName] = useState('');
 	const [accountNumber, setAccountNumber] = useState('');
 	const [accountHolder, setAccountHolder] = useState('');
-	const [isNewAccount, setIsNewAccount] = useState(false);
+	// 이번 열림에서 폼을 채울 때 기준으로 삼은 계좌 (제출 시 값이 그대로인지 비교)
+	const [baselineAccount, setBaselineAccount] = useState<RefundAccount | null>(null);
+	const prefilledRef = useRef(false);
 	const { showToast } = useToast();
 
-	// 기존 계좌가 있으면 첫 번째 계좌를 기본 선택
+	// 모달을 열 때 최근 계좌 조회가 끝난 뒤 한 번만 채운다. 이후 refetch로 입력 중인 값을 덮어쓰지 않는다.
 	useEffect(() => {
-		if (existingAccounts.length > 0 && !selectedAccountId) {
-			setSelectedAccountId(existingAccounts[0].id);
-			setIsNewAccount(false);
-		} else if (existingAccounts.length === 0) {
-			setIsNewAccount(true);
-		}
-	}, [existingAccounts, selectedAccountId]);
-
-	const handleNewAccountToggle = () => {
-		setIsNewAccount(!isNewAccount);
-
-		if (!isNewAccount) {
-			// 새 계좌 입력 모드로 전환 시 기존 값 초기화
-			setSelectedAccountId('');
+		if (!isOpen) {
+			prefilledRef.current = false;
 			setBankName('');
 			setAccountNumber('');
 			setAccountHolder('');
-		} else {
-			// 기존 계좌 선택 모드로 전환 시 첫 번째 계좌 선택
-			if (existingAccounts.length > 0) {
-				setSelectedAccountId(existingAccounts[0].id);
-			}
+			setBaselineAccount(null);
+			return;
 		}
-	};
+		if (isPrefillLoading || prefilledRef.current) return;
+		prefilledRef.current = true;
+		if (prefillAccount) {
+			setBankName(prefillAccount.bankName);
+			setAccountNumber(prefillAccount.accountNumber);
+			setAccountHolder(prefillAccount.accountHolder);
+			setBaselineAccount(prefillAccount);
+		}
+	}, [isOpen, isPrefillLoading, prefillAccount]);
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
+		if (isPrefillLoading) return;
 
-		if (isNewAccount) {
-			// 새 계좌 정보 유효성 검사
-			if (!bankName.trim()) {
-				showToast({ message: '은행명을 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
-				return;
-			}
-			if (!accountNumber.trim()) {
-				showToast({ message: '계좌번호를 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
-				return;
-			}
-			if (!accountHolder.trim()) {
-				showToast({ message: '예금주를 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
-				return;
-			}
-
-			// 유효성 검사 통과 시 제출
-			onSubmit({ bankName: bankName.trim(), accountNumber: accountNumber.trim(), accountHolder: accountHolder.trim() });
-		} else {
-			// 기존 계좌 선택 유효성 검사
-			if (!selectedAccountId) {
-				showToast({ message: '계좌를 선택해주세요.', iconType: 'error' });
-				return;
-			}
-
-			// 유효성 검사 통과 시 제출
-			const selectedAccount = existingAccounts.find(acc => acc.id === selectedAccountId);
-			if (selectedAccount) {
-				onSubmit({
-					bankName: selectedAccount.bankName,
-					accountNumber: selectedAccount.accountNumber,
-					accountHolder: selectedAccount.accountHolder,
-					id: selectedAccount.id
-				});
-			}
+		if (!bankName.trim()) {
+			showToast({ message: '은행명을 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
+			return;
 		}
-	};
+		if (!accountNumber.trim()) {
+			showToast({ message: '계좌번호를 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
+			return;
+		}
+		if (!accountHolder.trim()) {
+			showToast({ message: '예금주를 입력해주세요.', iconType: 'error', autoCloseTime: 3000 });
+			return;
+		}
 
-	// disabled 조건 제거 - 항상 활성화
-	const isSubmitDisabled = () => {
-		return isSubmitting;
+		const trimmed = {
+			bankName: bankName.trim(),
+			accountNumber: accountNumber.trim(),
+			accountHolder: accountHolder.trim(),
+		};
+
+		// 미리 채운 계좌와 trim 기준으로 같으면 기존 계좌 id를 재사용한다.
+		const unchanged = !!baselineAccount
+			&& normalize(trimmed.bankName) === normalize(baselineAccount.bankName)
+			&& normalize(trimmed.accountNumber) === normalize(baselineAccount.accountNumber)
+			&& normalize(trimmed.accountHolder) === normalize(baselineAccount.accountHolder);
+
+		onSubmit(unchanged && baselineAccount ? { ...trimmed, id: baselineAccount.id } : trimmed);
 	};
 
 	const handleClose = () => {
 		onClose();
 	};
 
+	const labelClass = clsx(
+		"block text-sm font-medium mb-2",
+		theme === "normal" ? "text-gray-700" :
+			theme === "dark" ? "text-gray-200" :
+				"text-cyan-100"
+	);
+
 	return (
 		<Modal isOpen={isOpen} onClose={handleClose}>
 			<div className="max-w-md mx-auto">
 				<div className="mb-6">
 					<h2 className="text-xl font-semibold mb-2">환불계좌 정보 <span className="text-red-500 text-sm">(필수)</span></h2>
-					<p className="text-sm opacity-70">티켓 취소 신청 시 환불받을 계좌를 반드시 입력하거나 선택해주세요.</p>
+					<p className="text-sm opacity-70">티켓 취소 신청 시 환불받을 계좌를 반드시 입력해주세요.</p>
 					{showSharedAccountNotice && (
 						<p className="text-xs mt-1 opacity-70">{SHARED_REFUND_ACCOUNT_NOTICE}</p>
 					)}
@@ -129,147 +123,45 @@ export const RefundAccountModal = ({
 					</div>
 				</div>
 
-				{/* 계좌 입력 방식 선택 */}
-				{existingAccounts.length > 0 && (
-					<div className="mb-6">
-						<div className="flex space-x-2 mb-4">
-							<button
-								type="button"
-								onClick={() => setIsNewAccount(false)}
-								className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${!isNewAccount
-										? theme === 'normal'
-											? 'bg-green-100 text-green-700 border border-green-200'
-											: 'bg-green-600 text-white border border-green-500'
-										: theme === 'normal'
-											? 'bg-gray-100 text-gray-600 border border-gray-200'
-											: 'bg-gray-700 text-gray-300 border border-gray-600'
-									}`}
-							>
-								기존 계좌 선택
-							</button>
-							<button
-								type="button"
-								onClick={() => setIsNewAccount(true)}
-								className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${isNewAccount
-										? theme === 'normal'
-											? 'bg-green-100 text-green-700 border border-green-200'
-											: 'bg-green-600 text-white border border-green-500'
-										: theme === 'normal'
-											? 'bg-gray-100 text-gray-600 border border-gray-200'
-											: 'bg-gray-700 text-gray-300 border border-gray-600'
-									}`}
-							>
-								새 계좌 입력
-							</button>
-						</div>
-					</div>
-				)}
-
 				<form onSubmit={handleSubmit} className="space-y-3">
-					{isNewAccount ? (
-						// 새 계좌 입력
-						<div className="space-y-3">
-							<div className={clsx(
-								"p-4 rounded-lg border",
-								theme === "normal" ? "bg-gray-50 border-gray-200" :
-									theme === "dark" ? "bg-gray-800 border-gray-600" :
-										"bg-gray-900/80 border-[var(--neon-cyan)]/50"
-							)}>
-								<div className="flex items-center space-x-2 mb-3">
-									<div className="w-2 h-2 bg-green-500 rounded-full"></div>
-									<span className={clsx(
-									"text-sm font-medium",
-									theme === "normal" ? "text-gray-700" :
-										theme === "dark" ? "text-gray-200" :
-											"text-cyan-100"
-								)}>새 계좌 입력</span>
+					{isPrefillLoading ? (
+						<p className="text-sm opacity-70 py-6 text-center" role="status">환불 계좌를 불러오는 중...</p>
+					) : (
+						<div className={clsx(
+							"p-4 rounded-lg border",
+							theme === "normal" ? "bg-gray-50 border-gray-200" :
+								theme === "dark" ? "bg-gray-800 border-gray-600" :
+									"bg-gray-900/80 border-[var(--neon-cyan)]/50"
+						)}>
+							<div className="space-y-3">
+								<div>
+									<label className={labelClass}>은행명</label>
+									<Input
+										value={bankName}
+										onChange={(e) => setBankName(e.target.value)}
+										placeholder="예: 신한은행, KB국민은행"
+										theme={theme}
+									/>
 								</div>
-								<div className="space-y-3">
-									<div>
-										<label className={clsx(
-									"block text-sm font-medium mb-2",
-									theme === "normal" ? "text-gray-700" :
-										theme === "dark" ? "text-gray-200" :
-											"text-cyan-100"
-								)}>은행명</label>
-										<Input
-											value={bankName}
-											onChange={(e) => setBankName(e.target.value)}
-											placeholder="예: 신한은행, KB국민은행"
-											theme={theme}
-										/>
-									</div>
-									<div>
-										<label className={clsx(
-									"block text-sm font-medium mb-2",
-									theme === "normal" ? "text-gray-700" :
-										theme === "dark" ? "text-gray-200" :
-											"text-cyan-100"
-								)}>계좌번호</label>
-										<Input
-											value={accountNumber}
-											onChange={(e) => setAccountNumber(e.target.value)}
-											placeholder="예: 110-123456789"
-											theme={theme}
-										/>
-									</div>
-									<div>
-										<label className={clsx(
-									"block text-sm font-medium mb-2",
-									theme === "normal" ? "text-gray-700" :
-										theme === "dark" ? "text-gray-200" :
-											"text-cyan-100"
-								)}>예금주</label>
-										<Input
-											value={accountHolder}
-											onChange={(e) => setAccountHolder(e.target.value)}
-											placeholder="예: 홍길동"
-											theme={theme}
-										/>
-									</div>
+								<div>
+									<label className={labelClass}>계좌번호</label>
+									<Input
+										value={accountNumber}
+										onChange={(e) => setAccountNumber(e.target.value)}
+										placeholder="예: 110-123456789"
+										theme={theme}
+									/>
+								</div>
+								<div>
+									<label className={labelClass}>예금주</label>
+									<Input
+										value={accountHolder}
+										onChange={(e) => setAccountHolder(e.target.value)}
+										placeholder="예: 홍길동"
+										theme={theme}
+									/>
 								</div>
 							</div>
-						</div>
-					) : (
-						// 기존 계좌 선택
-						<div className="space-y-3">
-							{existingAccounts.map((account) => (
-								<div
-									key={account.id}
-									onClick={() => setSelectedAccountId(account.id)}
-									className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${selectedAccountId === account.id
-											? theme === 'normal'
-												? 'border-green-500 bg-green-50'
-												: 'border-green-400 bg-green-900/20'
-											: theme === 'normal'
-												? 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-												: 'border-gray-600 bg-gray-800 hover:border-gray-500 hover:bg-gray-700'
-										}`}
-								>
-									<div className="flex items-center justify-between">
-										<div className="flex-1">
-											<div className="font-medium text-sm mb-1">
-												{account.bankName} {account.accountNumber}
-											</div>
-											<div className="text-xs opacity-70">
-												{account.accountHolder}
-											</div>
-										</div>
-										<div className={`w-4 h-4 rounded-full border-2 ${selectedAccountId === account.id
-												? theme === 'normal'
-													? 'border-green-500 bg-green-500'
-													: 'border-green-400 bg-green-400'
-												: theme === 'normal'
-													? 'border-gray-300'
-													: 'border-gray-500'
-											}`}>
-											{selectedAccountId === account.id && (
-												<div className="w-2 h-2 bg-white rounded-full m-0.5" />
-											)}
-										</div>
-									</div>
-								</div>
-							))}
 						</div>
 					)}
 
@@ -286,7 +178,7 @@ export const RefundAccountModal = ({
 						<Button
 							theme={theme === 'normal' ? 'dark' : theme}
 							type="submit"
-							disabled={isSubmitDisabled()}
+							disabled={isSubmitting || isPrefillLoading}
 							padding="py-1"
 							className="flex-1 font-semibold"
 						>

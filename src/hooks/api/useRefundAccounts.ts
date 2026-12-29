@@ -8,17 +8,20 @@ import {
 import {
 	UpdateRefundAccountDto
 } from '@/types/dto/refundAccount';
+import { refundAccountQueryKey } from '@/hooks/api/refundQueryKeys';
 
 // 사용자별 환불 계좌 조회
 export const useRefundAccountByUserId = (userId: string | undefined) => {
 	return useQuery({
-		queryKey: ['refund_account', userId],
+		queryKey: [...refundAccountQueryKey, userId],
 		queryFn: () => {
 			if (!userId) throw new Error('userId is required');
 			return fetchRefundAccountByUserId(userId);
 		},
 		enabled: !!userId,
-		staleTime: 5 * 60 * 1000, // 5분
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnMount: 'always',
 		retry: 1,
 	});
 };
@@ -31,7 +34,7 @@ export const useCreateRefundAccount = () => {
 		mutationFn: createRefundAccount,
 		onSuccess: (data) => {
 			// 해당 사용자의 환불 계좌 쿼리 무효화
-			queryClient.invalidateQueries({ queryKey: ['refund_account', data.userId] });
+			queryClient.invalidateQueries({ queryKey: [...refundAccountQueryKey, data.userId] });
 		},
 	});
 };
@@ -45,7 +48,7 @@ export const useUpdateRefundAccount = () => {
 			updateRefundAccount(id, data),
 		onSuccess: (data) => {
 			// 해당 사용자의 환불 계좌 쿼리 무효화
-			queryClient.invalidateQueries({ queryKey: ['refund_account', data.userId] });
+			queryClient.invalidateQueries({ queryKey: [...refundAccountQueryKey, data.userId] });
 		},
 	});
 };
@@ -58,7 +61,7 @@ export const useDeleteRefundAccount = () => {
 		mutationFn: deleteRefundAccount,
 		onSuccess: (_, variables) => {
 			// 모든 환불 계좌 관련 쿼리 무효화
-			queryClient.invalidateQueries({ queryKey: ['refund_account'] });
+			queryClient.invalidateQueries({ queryKey: refundAccountQueryKey });
 		},
 	});
 };

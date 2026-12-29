@@ -15,6 +15,8 @@ interface RefundAmountInfoProps {
     defaultRefundAmount: number;
     /** 입금 정보 없는 양도 묶음: 공연 티켓 가격 대체 금액으로 입력·저장 가능 */
     isFallbackWithoutPayment: boolean;
+    /** 예매 수량. 실제 결제 단가 근거(입금액 ÷ 예매 수량) 표시에 사용 */
+    reservedQuantity?: number;
 }
 
 const RefundAmountInfo = ({
@@ -24,7 +26,8 @@ const RefundAmountInfo = ({
     eventTicketPrice,
     paymentInfo,
     defaultRefundAmount,
-    isFallbackWithoutPayment
+    isFallbackWithoutPayment,
+    reservedQuantity,
 }: RefundAmountInfoProps) => {
     const theme = useAppSelector((state: RootState) => state.theme.current);
 
@@ -32,7 +35,19 @@ const RefundAmountInfo = ({
     const hasActualUnitPrice = unitPriceSource === 'payment';
     const baseUnitPrice = hasActualUnitPrice ? unitPrice : eventTicketPrice;
     const baseAmount = Math.round(baseUnitPrice * ticketCount);
-    const showEventPriceNote = hasActualUnitPrice && eventTicketPrice > 0 && Math.round(unitPrice) !== eventTicketPrice;
+
+    // 표시용 계산만 한다. 단가가 정수가 아니면 반올림하고 "약"을 붙이며, 차이도 반올림한 단가 기준이다.
+    const roundedUnitPrice = Math.round(unitPrice);
+    const unitPriceIsApproximate = hasActualUnitPrice && !Number.isInteger(unitPrice);
+    const unitPriceDiffers = hasActualUnitPrice && eventTicketPrice > 0 && roundedUnitPrice !== eventTicketPrice;
+    const paidAmount = paymentInfo?.amount;
+    const canShowUnitPriceBasis = unitPriceDiffers
+        && typeof paidAmount === 'number'
+        && typeof reservedQuantity === 'number'
+        && reservedQuantity > 0;
+    const unitPriceGap = Math.abs(roundedUnitPrice - eventTicketPrice);
+    const unitPriceGapWord = roundedUnitPrice < eventTicketPrice ? '적음' : '많음';
+    const amberClass = theme === 'neon' || theme === 'dark' ? 'text-amber-300' : 'text-amber-700';
 
     return (
         <div className={`${theme === 'neon' ? 'bg-gray-800' : theme === 'dark' ? 'bg-gray-800' : 'bg-gray-50'} rounded-lg p-4`}>
@@ -51,9 +66,22 @@ const RefundAmountInfo = ({
                     </span>
                     <span className={`${theme === 'neon' ? 'text-gray-500' : theme === 'dark' ? 'text-gray-500' : 'text-gray-500'} text-xs text-right`}>
                         {ticketCount}장 × {Math.round(baseUnitPrice).toLocaleString()}원
-                        {showEventPriceNote && ` (공연 티켓 가격 ${eventTicketPrice.toLocaleString()}원과 다름)`}
-                        {!hasActualUnitPrice && ' · 실제 결제 단가를 알 수 없어 공연 티켓 가격으로 표시'}
                     </span>
+                    {canShowUnitPriceBasis && (
+                        <>
+                            <span className={`${amberClass} text-xs text-right`}>
+                                실제 결제 단가 {unitPriceIsApproximate ? '약 ' : ''}{roundedUnitPrice.toLocaleString()}원 = 입금액 {paidAmount.toLocaleString()}원 ÷ 예매 {reservedQuantity}장
+                            </span>
+                            <span className={`${amberClass} text-xs text-right`}>
+                                공연 티켓 가격 {eventTicketPrice.toLocaleString()}원보다 {unitPriceGap.toLocaleString()}원 {unitPriceGapWord}
+                            </span>
+                        </>
+                    )}
+                    {!hasActualUnitPrice && (
+                        <span className={`${theme === 'neon' ? 'text-gray-500' : theme === 'dark' ? 'text-gray-500' : 'text-gray-500'} text-xs text-right`}>
+                            실제 결제 단가를 알 수 없어 공연 티켓 가격으로 표시
+                        </span>
+                    )}
                 </div>
             </div>
             

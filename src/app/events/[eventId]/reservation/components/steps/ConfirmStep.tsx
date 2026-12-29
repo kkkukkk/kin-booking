@@ -1,6 +1,8 @@
 'use client'
 
 import { motion } from "framer-motion";
+import { useState } from "react";
+import { normalizeHolderName, validateHolderName } from "@/util/validateHolderName";
 import { textContainer, textContainerItem } from "@/types/ui/motionVariants";
 import { EventWithCurrentStatus } from "@/types/dto/events";
 import Counter from "@/components/base/Counter";
@@ -34,6 +36,9 @@ const ConfirmStep = ({
 	onTicketHolderChange
 }: ConfirmStepProps) => {
 	const theme = useAppSelector((state: RootState) => state.theme.current);
+	const [isComposing, setIsComposing] = useState(false);
+	const [checkedValue, setCheckedValue] = useState<string | null>(null);
+	const showHolderError = !isComposing && checkedValue !== null && checkedValue === ticketHolder && !validateHolderName(ticketHolder);
 
 	return (
 		<div className="relative">
@@ -145,16 +150,48 @@ const ConfirmStep = ({
 							</div>
 						</div>
 						<div>
-							<label className="block text-sm md:text-base font-medium opacity-70 mb-2">
+							<label htmlFor="ticket-holder" className="block text-sm md:text-base font-medium opacity-70 mb-2">
 								예매자
 							</label>
 							<Input
+								id="ticket-holder"
 								value={ticketHolder}
-								onChange={(e) => onTicketHolderChange(e.target.value)}
+								onChange={(e) => {
+									onTicketHolderChange(e.target.value);
+									setCheckedValue(null);
+								}}
+								onCompositionStart={() => {
+									setIsComposing(true);
+									setCheckedValue(null);
+								}}
+								onCompositionEnd={(e) => {
+									setIsComposing(false);
+									setCheckedValue(e.currentTarget.value);
+								}}
+								onBlur={(e) => {
+									const normalized = normalizeHolderName(e.currentTarget.value);
+									setIsComposing(false);
+									if (normalized !== ticketHolder) onTicketHolderChange(normalized);
+									setCheckedValue(normalized);
+								}}
+								aria-invalid={showHolderError}
+								aria-describedby={showHolderError ? "ticket-holder-error" : undefined}
 								placeholder="예매자를 입력해주세요"
 								theme="dark"
 								required
 							/>
+							{showHolderError && (
+								<p
+									id="ticket-holder-error"
+									role="alert"
+									className={clsx(
+										"text-xs md:text-sm mt-1",
+										theme === "normal" ? "text-red-600" : "text-red-400"
+									)}
+								>
+									이름은 한글 또는 영문 2~30자로 입력해 주세요
+								</p>
+							)}
 							<p className={clsx(
 								"text-xs md:text-sm opacity-90 mt-2",
 								theme === "normal" ? "text-red-600" : "text-red-400"

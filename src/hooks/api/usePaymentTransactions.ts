@@ -13,6 +13,7 @@ import {
 	FetchPaymentTransactionDto
 } from '@/types/dto/paymentTransaction';
 import { PaginationParams } from '@/util/pagination/type';
+import { paymentTransactionsQueryKey } from '@/hooks/api/refundQueryKeys';
 
 // 거래 이력 생성
 export const useCreatePaymentTransaction = () => {
@@ -22,7 +23,7 @@ export const useCreatePaymentTransaction = () => {
 		mutationFn: createPaymentTransaction,
 		onSuccess: () => {
 			// 거래 이력 관련 쿼리들 무효화
-			queryClient.invalidateQueries({ queryKey: ['paymentTransactions'] });
+			queryClient.invalidateQueries({ queryKey: paymentTransactionsQueryKey });
 			queryClient.invalidateQueries({ queryKey: ['reservations'] });
 		},
 		onError: (error: Error) => {
@@ -39,7 +40,7 @@ export const useUpdatePaymentTransaction = () => {
 		mutationFn: ({ id, data }: { id: string; data: UpdatePaymentTransactionDto }) =>
 			updatePaymentTransaction(id, data),
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ['paymentTransactions'] });
+			queryClient.invalidateQueries({ queryKey: paymentTransactionsQueryKey });
 		},
 		onError: (error: Error) => {
 			console.error('거래 이력 수정 실패:', error.message);
@@ -50,7 +51,7 @@ export const useUpdatePaymentTransaction = () => {
 // 거래 이력 조회 (기본)
 export const usePaymentTransactions = (params?: PaginationParams & FetchPaymentTransactionDto) => {
 	return useQuery({
-		queryKey: ['paymentTransactions', 'admin', params],
+		queryKey: [...paymentTransactionsQueryKey, 'admin', params],
 		queryFn: () => fetchPaymentTransactions(params),
 		retry: 1,
 		staleTime: 0,
@@ -60,7 +61,7 @@ export const usePaymentTransactions = (params?: PaginationParams & FetchPaymentT
 // 거래 이력 조회 (예매 정보와 함께)
 export const usePaymentTransactionsWithReservation = (params?: PaginationParams & FetchPaymentTransactionDto) => {
 	return useQuery({
-		queryKey: ['paymentTransactions', 'withReservation', params],
+		queryKey: [...paymentTransactionsQueryKey, 'withReservation', params],
 		queryFn: () => fetchPaymentTransactionsWithReservation(params),
 		retry: 1,
 		staleTime: 0,
@@ -70,17 +71,20 @@ export const usePaymentTransactionsWithReservation = (params?: PaginationParams 
 // 특정 예매의 거래 이력 조회
 export const usePaymentTransactionsByReservationId = (reservationId: string) => {
 	return useQuery({
-		queryKey: ['paymentTransactions', 'reservation', reservationId],
+		queryKey: [...paymentTransactionsQueryKey, 'reservation', reservationId],
 		queryFn: () => fetchPaymentTransactionsByReservationId(reservationId),
 		enabled: !!reservationId,
 		retry: 1,
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnMount: 'always',
 	});
 };
 
 // 특정 사용자의 거래 이력 조회
 export const usePaymentTransactionsByUserId = (userId: string) => {
 	return useQuery({
-		queryKey: ['paymentTransactions', 'user', userId],
+		queryKey: [...paymentTransactionsQueryKey, 'user', userId],
 		queryFn: () => fetchPaymentTransactionsByUserId(userId),
 		enabled: !!userId,
 		retry: 1,
@@ -90,7 +94,7 @@ export const usePaymentTransactionsByUserId = (userId: string) => {
 // 전체 거래 통계 조회
 export const usePaymentTransactionStats = () => {
 	return useQuery({
-		queryKey: ['paymentTransactions', 'stats'],
+		queryKey: [...paymentTransactionsQueryKey, 'stats'],
 		queryFn: fetchPaymentTransactionStats,
 		retry: 1,
 		staleTime: 5 * 60 * 1000, // 5분간 캐시 유지
