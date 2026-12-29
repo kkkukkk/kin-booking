@@ -6,8 +6,8 @@ const SignupCheckPage = () => {
 		<Card
 			hasLogo
 			innerScroll
-			className="mx-auto"
-			width="w-[80%]"
+			className="mx-auto max-[360px]:px-4"
+			width="w-full md:w-[80%]"
 		>
 			<SignupCheckClient />
 		</Card>

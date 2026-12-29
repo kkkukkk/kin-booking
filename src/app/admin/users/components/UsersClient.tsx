@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useUsers, useUserById, useUpdateUserRole } from '@/hooks/api/useUsers';
+import { useUsers, useUserById, useUpdateUserRole, useUserManagementInfo } from '@/hooks/api/useUsers';
 import { resendConfirmationEmail } from '@/api/auth';
 import useDebounce from '@/hooks/useDebounce';
 import { useRoles } from '@/hooks/api/useRoles';
@@ -14,7 +14,11 @@ import { StatusBadge } from '@/components/status/StatusBadge';
 import useToast from '@/hooks/useToast';
 import SearchBar from '@/components/search/SearchBar';
 import ThemeDiv from '@/components/base/ThemeDiv';
-import { UserStatusKo } from '@/types/model/user';
+import { UserStatus } from '@/types/model/user';
+import { UserManagementInfo } from '@/types/model/userManagement';
+import { LoginMethodFilter, matchesLoginMethodFilter, summarizeLoginMethods } from '@/util/loginMethod';
+import LoginMethodBadges from './LoginMethodBadges';
+import AnonymizedBadge from './AnonymizedBadge';
 
 import { UserRoleStatus, UserRoleStatusKo } from '@/types/model/userRole';
 import PaginationButtons from '@/components/pagination/PaginationButtons';
@@ -38,10 +42,17 @@ const UsersClient = () => {
   const canChangeRoles = isMaster;
 
   // 검색/필터 상태
-  const [searchParams, setSearchParams] = useState({
+  // 회원 상태 기본값은 활성 (Jin 확정). 'all'은 전체
+  const [searchParams, setSearchParams] = useState<{
+    keyword: string;
+    status: string;
+    role: string;
+    loginMethod: LoginMethodFilter;
+  }>({
     keyword: '',
-    status: '',
+    status: UserStatus.Active,
     role: '',
+    loginMethod: '',
   });
 
   // 디바운싱된 검색어 (500ms 후 API 호출)
@@ -65,12 +76,12 @@ const UsersClient = () => {
 
   // 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<UserWithRoles | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   // 사용자 및 역할 데이터
   const { data: usersResponse, isLoading, error, refetch } = useUsers({
     keyword: debouncedKeyword,
-    status: searchParams.status,
+    status: searchParams.status === 'all' ? '' : searchParams.status,
     page: 1, // 클라이언트 사이드 필터링을 위해 항상 전체 데이터를 가져옴
     size: 1000, // 충분히 큰 값으로 설정
     sortBy: sortConfig.field === 'role' ? 'registerDate' : sortConfig.field, // 역할 정렬은 클라이언트에서 처리
@@ -80,12 +91,37 @@ const UsersClient = () => {
   const updateUserRoleMutation = useUpdateUserRole();
 
   const users = React.useMemo(() => usersResponse?.data || [], [usersResponse?.data]);
+
+  const userIds = React.useMemo(() => users.map(user => user.id), [users]);
+  const { data: managementInfoResult, isError: managementInfoError, isFetching: managementInfoFetching, refetch: refetchManagementInfo } = useUserManagementInfo(userIds);
+  const managementInfoAvailable = managementInfoResult?.available ?? false;
+  const managementInfoMap = React.useMemo(() => {
+    const map = new Map<string, UserManagementInfo>();
+    for (const item of managementInfoResult?.items ?? []) map.set(item.userId, item);
+    return map;
+  }, [managementInfoResult?.items]);
+
+  const getManagementInfo = (user: UserWithRoles): UserManagementInfo | null => managementInfoMap.get(user.id) ?? null;
+  const isUserAnonymized = (user: UserWithRoles) => !!(getManagementInfo(user)?.anonymizedAt ?? user.anonymizedAt);
+  const getLoginSummary = React.useCallback(
+    (user: UserWithRoles) =>
+      summarizeLoginMethods(managementInfoMap.get(user.id)?.authMappings, user.emailVerified, managementInfoAvailable && managementInfoMap.has(user.id)),
+    [managementInfoAvailable, managementInfoMap],
+  );
+
+  // 모달은 목록 최신 데이터에서 찾아 파기·역할 변경 후 바로 반영한다
+  const selectedUser = selectedUserId ? users.find(user => user.id === selectedUserId) ?? null : null;
   
   // 클라이언트 사이드 필터링 및 정렬
   const processedUsers = React.useMemo(() => {
     const usersData = users || [];
     let processed = usersData;
     
+    // 로그인 수단 필터링 (클라이언트 사이드). 관리 정보를 못 읽었으면 거르지 않는다.
+    if (searchParams.loginMethod && managementInfoAvailable) {
+      processed = processed.filter(user => matchesLoginMethodFilter(getLoginSummary(user), searchParams.loginMethod));
+    }
+
     // 역할 필터링 (클라이언트 사이드)
     if (searchParams.role) {
       processed = processed.filter(user => 
@@ -119,7 +155,7 @@ const UsersClient = () => {
     }
     
     return processed;
-  }, [users, searchParams.role, sortConfig.field, sortConfig.direction]);
+  }, [users, searchParams.role, searchParams.loginMethod, sortConfig.field, sortConfig.direction, managementInfoAvailable, getLoginSummary]);
   
   // 필터링된 결과로 페이지네이션 계산
   const finalUsers = processedUsers;
@@ -149,6 +185,14 @@ const UsersClient = () => {
     setCurrentPage(1);
   };
 
+  // 로그인 수단 필터 핸들러
+  const handleLoginMethodFilter = (loginMethod: string) => {
+    const allowed: LoginMethodFilter[] = ['', 'email', 'kakao', 'email_kakao', 'unverified'];
+    const next = allowed.find(value => value === loginMethod) ?? '';
+    setSearchParams(prev => ({ ...prev, loginMethod: next }));
+    setCurrentPage(1);
+  };
+
   // 페이지 변경 핸들러
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -170,14 +214,14 @@ const UsersClient = () => {
   const handleUserClick = (user: UserWithRoles) => {
     if (!canChangeRoles) return;
 
-    setSelectedUser(user);
+    setSelectedUserId(user.id);
     setIsModalOpen(true);
   };
 
   // 모달 닫기 핸들러
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setSelectedUser(null);
+    setSelectedUserId(null);
   };
 
 
@@ -201,21 +245,9 @@ const UsersClient = () => {
 
       showToast({ message: `역할이 ${UserRoleStatusKo[newRoleStatus]}로 변경되었습니다.`, iconType: 'success', autoCloseTime: 3000 });
 
-      // selectedUser 상태 업데이트 (모달에서 즉시 반영)
-      setSelectedUser(prev => prev ? {
-        ...prev,
-        userRoles: {
-          ...prev.userRoles,
-          roles: {
-            ...prev.userRoles?.roles,
-            roleCode: newRoleStatus
-          }
-        }
-      } : null);
-
       // 권한 변경 후 모달 닫기
       setIsModalOpen(false);
-      setSelectedUser(null);
+      setSelectedUserId(null);
 
       // 데이터 새로고침
       refetch();
@@ -229,13 +261,13 @@ const UsersClient = () => {
     try {
       await resendConfirmationEmail(email);
       showToast({ 
-        message: `${email}로 인증 메일을 재전송했습니다.`, 
+        message: '인증 메일을 재전송했습니다.',
         iconType: 'success', 
         autoCloseTime: 3000 
       });
-    } catch (error) {
+    } catch {
       showToast({ 
-        message: `인증 메일 재전송 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`, 
+        message: '인증 메일 재전송에 실패했어요. 잠시 후 다시 시도해 주세요.',
         iconType: 'error', 
         autoCloseTime: 3000 
       });
@@ -268,7 +300,7 @@ const UsersClient = () => {
       key: 'phoneNumber',
       header: '전화번호',
       render: (user: UserWithRoles) => (
-        <div className="text-sm">{formatPhoneNumber(user.phoneNumber)}</div>
+        <div className="text-sm">{user.phoneNumber ? formatPhoneNumber(user.phoneNumber) : '-'}</div>
       ),
       width: '15%',
       sortable: true,
@@ -292,9 +324,9 @@ const UsersClient = () => {
     },
     {
       key: 'status',
-      header: '상태',
+      header: '회원 상태',
       render: (user: UserWithRoles) => (
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-1">
           <StatusBadge
             status={user.status}
             theme={theme}
@@ -302,10 +334,17 @@ const UsersClient = () => {
             statusType="user"
             size="sm"
           />
+          {isUserAnonymized(user) && <AnonymizedBadge theme={theme} />}
         </div>
       ),
       width: '12%',
       sortable: true,
+    },
+    {
+      key: 'loginMethod',
+      header: '로그인 수단',
+      render: (user: UserWithRoles) => <LoginMethodBadges summary={getLoginSummary(user)} theme={theme} />,
+      width: '16%',
     },
     {
       key: 'registerDate',
@@ -318,27 +357,19 @@ const UsersClient = () => {
       width: '12%',
       sortable: true,
     },
-    {
-      key: 'emailVerified',
-      header: '메일 인증',
-      render: (user: UserWithRoles) => (
-        <div className={`text-sm ${user.emailVerified ? 'text-green-500' : 'text-red-500'}`}>
-          {user.emailVerified ? '완료' : '미완'}
-        </div>
-      ),
-      width: '12%',
-    },
-    {
-      key: 'marketingConsent',
-      header: '마케팅 동의',
-      render: (user: UserWithRoles) => (
-        <div className={`text-sm ${user.marketingConsent ? 'text-green-500' : 'text-red-500'}`}>
-          {user.marketingConsent ? '동의' : '거부'}
-        </div>
-      ),
-      width: '12%',
-    },
   ];
+
+  if (searchParams.status === UserStatus.Deleted || searchParams.status === 'all') {
+    columns.push({
+      key: 'deletedAt',
+      header: '탈퇴일',
+      render: (user: UserWithRoles) => {
+        const deletedAt = getManagementInfo(user)?.deletedAt ?? user.deletedAt ?? null;
+        return <div className="text-sm">{user.status === UserStatus.Deleted && deletedAt ? formatKst(deletedAt, 'YYYY-MM-DD') : '-'}</div>;
+      },
+      width: '12%',
+    });
+  }
 
   // 모바일 카드 섹션 렌더 함수
   const mobileCardSections = (user: UserWithRoles) => ({
@@ -361,6 +392,7 @@ const UsersClient = () => {
                 statusType="user"
                 size="sm"
               />
+              {isUserAnonymized(user) && <AnonymizedBadge theme={theme} />}
             </div>
           </div>
         </div>
@@ -381,12 +413,19 @@ const UsersClient = () => {
             <div>이메일</div>
             <span>{user.email}</span>
           </div>
-          <div className="truncate text-sm flex items-center justify-between">
-            <div>이메일 인증</div>
-            <span className={user.emailVerified ? 'text-green-500' : 'text-red-500'}>
-              {user.emailVerified ? '완료' : '미완'}
-            </span>
+          <div className="text-sm flex items-center justify-between gap-2">
+            <div>로그인 수단</div>
+            <LoginMethodBadges summary={getLoginSummary(user)} theme={theme} />
           </div>
+          {user.status === UserStatus.Deleted && (
+            <div className="truncate text-sm flex items-center justify-between">
+              <div>탈퇴일</div>
+              <span>{(() => {
+                const deletedAt = getManagementInfo(user)?.deletedAt ?? user.deletedAt ?? null;
+                return deletedAt ? formatKst(deletedAt, 'YYYY-MM-DD') : '-';
+              })()}</span>
+            </div>
+          )}
         </div>
       </>
     ),
@@ -404,6 +443,7 @@ const UsersClient = () => {
         <SearchBar
           label="사용자 검색 및 필터"
           initialOpen={false}
+          statusResetValue={UserStatus.Active}
           filters={{
             keyword: {
               value: searchParams.keyword,
@@ -414,11 +454,9 @@ const UsersClient = () => {
               value: searchParams.status,
               onChange: handleStatusFilter,
               options: [
-                { value: '', label: '상태' },
-                ...Object.entries(UserStatusKo).map(([key, label]) => ({
-                  value: key,
-                  label
-                }))
+                { value: UserStatus.Active, label: '활성' },
+                { value: UserStatus.Deleted, label: '탈퇴' },
+                { value: 'all', label: '전체' },
               ]
             },
             role: {
@@ -431,6 +469,17 @@ const UsersClient = () => {
                   label: UserRoleStatusKo[role.roleCode]
                 })) || [])
               ]
+            },
+            extraSelect: {
+              value: searchParams.loginMethod,
+              onChange: handleLoginMethodFilter,
+              options: [
+                { value: '', label: '로그인 수단' },
+                { value: 'email', label: '이메일' },
+                { value: 'kakao', label: '카카오' },
+                { value: 'email_kakao', label: '이메일 · 카카오' },
+                { value: 'unverified', label: '미인증' },
+              ],
             }
           }}
         />
@@ -445,7 +494,7 @@ const UsersClient = () => {
                     </span>
           {canChangeRoles && (
             <span className="text-xs text-gray-400 md:ml-3">
-              사용자를 누르면 권한을 변경할 수 있어요.
+              사용자를 누르면 상세 정보와 권한을 확인할 수 있어요.
             </span>
           )}
         </div>
@@ -468,6 +517,29 @@ const UsersClient = () => {
           </div>
         </div>
       </div>
+
+      {(managementInfoError || managementInfoResult?.available === false) && (
+        <div
+          role="alert"
+          className={`mx-6 mb-2 px-3 py-2 rounded-md border flex flex-wrap items-center justify-between gap-2 text-sm ${
+            theme === 'normal'
+              ? 'bg-amber-50 border-amber-300 text-amber-800'
+              : theme === 'neon'
+                ? 'bg-black border-[var(--neon-yellow)] text-[var(--neon-yellow)]'
+                : 'bg-yellow-900/30 border-yellow-500/50 text-yellow-200'
+          }`}
+        >
+          <span>로그인 수단 정보를 불러오지 못했어요.</span>
+          <button
+            type="button"
+            onClick={() => { void refetchManagementInfo(); }}
+            disabled={managementInfoFetching}
+            className="min-h-[44px] px-2 underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {managementInfoFetching ? '불러오는 중...' : '다시 시도'}
+          </button>
+        </div>
+      )}
 
       {/* 테이블 영역 */}
       <div className="px-6 pb-6 flex-1 flex flex-col min-h-fit md:min-h-0">
@@ -497,6 +569,7 @@ const UsersClient = () => {
               onSortChange={handleSortChange}
               onRowClick={canChangeRoles ? handleUserClick : undefined}
               rowHover={canChangeRoles}
+              getRowClassName={(user: UserWithRoles) => (user.status === UserStatus.Deleted ? 'opacity-60' : '')}
             />
           )}
         </div>
@@ -526,6 +599,8 @@ const UsersClient = () => {
           onResendEmail={handleResendEmail}
           onClose={handleCloseModal}
           viewerRole={currentUserRole}
+          managementInfo={getManagementInfo(selectedUser)}
+          managementInfoAvailable={managementInfoAvailable}
         />
       )}
     </ThemeDiv>

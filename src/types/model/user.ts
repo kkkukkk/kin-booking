@@ -7,7 +7,7 @@ export enum UserStatus {
 export const UserStatusKo: Record<UserStatus, string> = {
 	[UserStatus.Active]: '활성',
 	[UserStatus.Inactive]: '비활성',
-	[UserStatus.Deleted]: '삭제',
+	[UserStatus.Deleted]: '탈퇴',
 };
 
 export interface User {
@@ -19,4 +19,8 @@ export interface User {
 	marketingConsent: boolean;
 	status: UserStatus;
 	emailVerified: boolean;
+	/** 탈퇴 시각 (마이그레이션 전이면 없을 수 있음) */
+	deletedAt?: string | null;
+	/** 개인정보 파기 시각 (마이그레이션 전이면 없을 수 있음) */
+	anonymizedAt?: string | null;
 }

@@ -1,3 +1,6 @@
+/** 대상 계정 이메일 미인증으로 자동 연동이 막혔을 때 resolvePostLoginPath가 돌려주는 표시값 (실제 경로 아님) */
+export const TARGET_EMAIL_NOT_VERIFIED_PATH = 'target-email-not-verified';
+
 import { supabase } from '@/lib/supabaseClient';
 import { syncSocialMappingIfNeeded } from '@/api/authMapping';
 import { SIGNUP_CHECK_PATH } from '@/constants/onboarding';
@@ -37,15 +40,23 @@ export const fetchOnboardingStatus = async (): Promise<OnboardingStatus> => {
  */
 export const prepareSocialLoginSession = async (session: Session): Promise<OnboardingStatus> => {
 	const signupMethod = getSignupMethodFromSession(session);
+	let socialMappingReason: string | undefined;
 	if (signupMethod !== 'email' && session.user.email) {
-		await syncSocialMappingIfNeeded(signupMethod, session.user.email);
+		const mapping = await syncSocialMappingIfNeeded(signupMethod, session.user.email);
+		socialMappingReason = mapping.reason;
 	}
-	return fetchOnboardingStatus();
+	const status = await fetchOnboardingStatus();
+	return socialMappingReason ? { ...status, socialMappingReason } : status;
 };
 
 /** 소셜/이메일 로그인 직후 이동 경로 */
 export const resolvePostLoginPath = async (session: Session): Promise<string> => {
 	const onboarding = await prepareSocialLoginSession(session);
+
+	// 대상 계정의 이메일 인증이 끝나지 않아 자동 연동이 막힌 경우: 호출한 화면에서 안내한다.
+	if (onboarding.socialMappingReason === 'TARGET_EMAIL_NOT_VERIFIED') {
+		return TARGET_EMAIL_NOT_VERIFIED_PATH;
+	}
 
 	if (!isOnboardingComplete(onboarding)) {
 		return SIGNUP_CHECK_PATH;

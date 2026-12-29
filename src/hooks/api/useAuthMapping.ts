@@ -24,6 +24,8 @@ export const useLinkAccountByMapping = () => {
 			password: string;
 			socialAuthId: string;
 			provider: SignupMethod;
+			/** true면 이메일/비밀번호 불일치 오류를 토스트 대신 호출한 화면의 인라인 문구로 표시한다. */
+			inlineCredentialError?: boolean;
 		}) => linkAccountByMapping({ email, password, socialAuthId, provider }),
 		onSuccess: async () => {
 			clearPendingSocialAuthId();
@@ -38,7 +40,13 @@ export const useLinkAccountByMapping = () => {
 			});
 			router.replace('/');
 		},
-		onError: (error: Error) => {
+		onError: (error: Error, variables) => {
+			if (
+				variables.inlineCredentialError &&
+				(error.message === 'USER_NOT_FOUND' || error.message === 'INVALID_CREDENTIALS')
+			) {
+				return;
+			}
 			switch (error.message) {
 				case 'USER_NOT_FOUND':
 					showToast({
@@ -66,6 +74,13 @@ export const useLinkAccountByMapping = () => {
 						message: '이메일 인증 후 연동할 수 있어요.',
 						iconType: 'warning',
 						autoCloseTime: 3000,
+					});
+					break;
+				case 'TARGET_EMAIL_NOT_VERIFIED':
+					showToast({
+						message: '이메일 인증이 완료되지 않은 계정이에요. 인증 메일을 확인하거나 관리자에게 문의해 주세요.',
+						iconType: 'error',
+						autoCloseTime: 5000,
 					});
 					break;
 				case 'SOCIAL_ALREADY_MAPPED':

@@ -18,7 +18,7 @@ export const useLogin = () => {
 			// supabase 사용으로 메세지에 의존하여 분기 처리
 			if (error.message === "Invalid login credentials") {
 				showToast({
-					message: "이메일과 비밀번호를 확인해주세요.",
+					message: "이메일 또는 비밀번호를 확인해 주세요. 카카오로 가입한 계정은 카카오 로그인을 이용해 주세요.",
 					iconType: "error",
 					autoCloseTime: 3000,
 				});
